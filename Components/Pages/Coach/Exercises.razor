@@ -1,0 +1,774 @@
+@page "/coach/exercises"
+@rendermode InteractiveServer
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Admin,Coach")]
+@using Microsoft.AspNetCore.Components.Forms
+@using TestGemini.Data
+@using TestGemini.Services
+@inject IExerciseService ExerciseService
+@inject IExercisePickerService ExercisePicker
+@inject IExerciseScoringService ExerciseScoring
+@inject IWebHostEnvironment Env
+@inject AuthenticationStateProvider AuthProvider
+
+<PageTitle>Esercizi – Tiro con l'Arco</PageTitle>
+
+<div class="ex-shell">
+
+    <!-- ── Header ─────────────────────────────────────────────────────── -->
+    <div class="ex-header">
+        <div>
+            <h1>Esercizi</h1>
+            <p class="muted">Sfoglia, modifica e aggiungi esercizi per categoria.</p>
+        </div>
+        <div class="ex-header-actions">
+            @if (_isAdmin)
+            {
+                <button type="button" class="btn-secondary" @onclick="CatalogueExercisesAsync" disabled="@_scoring">
+                    @(_scoring ? "Catalogazione in corso..." : "Cataloga difficoltà (AI)")
+                </button>
+            }
+            <button type="button" class="btn-secondary" @onclick="OpenCategoryModal">+ Nuova categoria</button>
+            <button type="button" class="btn-save" @onclick="OpenAddModal">+ Nuovo esercizio</button>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(_msg))
+    {
+        <div class="alert @(_ok ? "info" : "error")">@_msg</div>
+    }
+
+    <!-- ── Category hubs ──────────────────────────────────────────────── -->
+    <section class="ex-card ex-hubs-card">
+        <h2>Hub categorie</h2>
+        <p class="muted">Seleziona una categoria per filtrare subito gli esercizi.</p>
+        <div class="ex-hubs-grid">
+            <button type="button" class="ex-hub @(_showHubModal && _hubModalCategoryId is null ? "active" : "")" @onclick='() => OpenHubModalAsync(null, "Tutti gli esercizi")'>
+                <span class="ex-hub-count">@_totalExercisesCount</span>
+                <span class="ex-hub-title">
+                    <span class="cat-icon cat-icon-all" aria-hidden="true"></span>
+                    Tutti gli esercizi
+                </span>
+                <span class="ex-hub-text">Vista completa del catalogo.</span>
+            </button>
+
+            @foreach (var cat in _categories)
+            {
+                <button type="button" class="ex-hub @(_showHubModal && _hubModalCategoryId == cat.Id ? "active" : "")" @onclick="() => OpenHubModalAsync(cat.Id, cat.Name)">
+                    <span class="ex-hub-count">@GetCategoryCount(cat.Id)</span>
+                    <span class="ex-hub-title">
+                        <span class="cat-icon cat-icon-@cat.Slug.ToLower()" aria-hidden="true"></span>
+                        @cat.Name
+                    </span>
+                    <span class="ex-hub-text">@GetCategoryHint(cat.Slug)</span>
+                </button>
+            }
+        </div>
+    </section>
+</div>
+
+<!-- ════════════════ HUB MODAL ════════════════ -->
+@if (_showHubModal)
+{
+    <div class="coach-modal-backdrop" @onclick="CloseHubModal">
+        <div class="coach-modal coach-modal-wide" @onclick:stopPropagation="true">
+            <div class="coach-modal-head">
+                <div>
+                    <p class="modal-kicker">Hub esercizi</p>
+                    <h3>@_hubModalTitle</h3>
+                </div>
+                <button type="button" class="modal-close" @onclick="CloseHubModal">Chiudi</button>
+            </div>
+
+            <div class="ex-search-bar">
+                <input class="ex-search-input" placeholder="Cerca esercizi nel popup..." value="@_hubSearch" @oninput="OnHubSearchChanged" />
+                <div class="ex-diff-filter">
+                    <label>Difficolt&agrave;</label>
+                    <select class="ex-select-sm" value="@_diffFilterMin" @onchange="OnDiffFilterChanged">
+                        <option value="0">Tutte</option>
+                        <option value="1">1&ndash;2 (Bassissima)</option>
+                        <option value="2">2&ndash;4 (Bassa)</option>
+                        <option value="4">4&ndash;6 (Media)</option>
+                        <option value="6">6&ndash;8 (Alta)</option>
+                        <option value="8">8&ndash;10 (Massima)</option>
+                    </select>
+                </div>
+                <button type="button" class="ex-sort-toggle" @onclick="ToggleHubDifficultySort" title="@GetHubDifficultySortTitle()">
+                    @GetHubDifficultySortLabel()
+                </button>
+            </div>
+
+            <div class="hub-table-wrap">
+                @if (_loading)
+                {
+                    <p class="muted" style="padding:1rem;">Caricamento...</p>
+                }
+                else if (_exercises.Count == 0)
+                {
+                    <p class="muted" style="padding:1rem;">Nessun esercizio trovato.</p>
+                }
+                else
+                {
+                    <table class="ex-table">
+                        <thead>
+                            <tr>
+                                <th>#</th>
+                                @if (_hubModalCategoryId is null)
+                                {
+                                    <th>Categoria</th>
+                                }
+                                <th>Titolo</th>
+                                <th class="center">Frequenza</th>
+                                <th class="center">Difficolt&agrave;</th>
+                                <th class="center">Media</th>
+                                <th class="center">Azioni</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var ex in _exercises)
+                            {
+                                <tr>
+                                    <td class="code-cell">@ex.Code</td>
+                                    @if (_hubModalCategoryId is null)
+                                    {
+                                        <td>
+                                            <span class="cat-badge cat-@ex.Category.Slug.ToLower()">
+                                                <span class="cat-icon cat-icon-@ex.Category.Slug.ToLower()" aria-hidden="true"></span>
+                                                @ex.Category.Name
+                                            </span>
+                                        </td>
+                                    }
+                                    <td class="title-cell" title="@ex.ExtendedDescription">@ex.Title</td>
+                                    <td class="center">@(ex.MinArrows == 0 ? "—" : ex.MinArrows.ToString())</td>
+                                    <td class="center">
+                                        @if (ex.DifficultyScore.HasValue)
+                                        {
+                                            <span class="diff-badge diff-@GetDiffClass(ex.DifficultyScore.Value)" title="Difficolt&agrave; @ex.DifficultyScore.Value:0.0">@ex.DifficultyScore.Value.ToString("0.0")</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="diff-badge diff-none">—</span>
+                                        }
+                                    </td>
+                                    <td class="center">
+                                        <button type="button" class="btn-media" @onclick="() => OpenMediaModal(ex)" title="Gestisci media">
+                                            📎 Media
+                                        </button>
+                                    </td>
+                                    <td class="center actions-cell">
+                                        <button type="button" class="btn-icon" @onclick="() => OpenEditModal(ex)" title="Modifica">✏️</button>
+                                        <button type="button" class="btn-icon danger" @onclick="() => ConfirmDelete(ex)" title="Elimina">🗑️</button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+<!-- ════════════════ ADD / EDIT MODAL ════════════════ -->
+@if (_editModal != null)
+{
+    <div class="coach-modal-backdrop" @onclick="CloseEditModal">
+        <div class="coach-modal" @onclick:stopPropagation="true">
+            <div class="coach-modal-head">
+                <div>
+                    <p class="modal-kicker">Esercizi</p>
+                    <h3>@(_editModal.Id == 0 ? "Nuovo esercizio" : "Modifica esercizio")</h3>
+                </div>
+                <button type="button" class="modal-close" @onclick="CloseEditModal">Chiudi</button>
+            </div>
+
+            <div class="edit-form">
+                <div class="form-row">
+                    <label>Categoria *</label>
+                    <select @bind="_editModal.CategoryId" class="ex-select">
+                        <option value="0">Seleziona...</option>
+                        @foreach (var cat in _categories)
+                        {
+                            <option value="@cat.Id">@cat.Name</option>
+                        }
+                    </select>
+                </div>
+
+                <div class="form-row two-col">
+                    <div>
+                        <label>Codice</label>
+                        <input @bind="_editModal.Code" placeholder="es. 01" class="ex-input" />
+                    </div>
+                    <div>
+                        <label>Frecce minime</label>
+                        <input type="number" @bind="_editModal.MinArrows" min="0" class="ex-input" />
+                    </div>
+                </div>
+
+                <div class="form-row two-col">
+                    <div>
+                        <label>Difficolt&agrave; (1&ndash;10)
+                            <span class="field-hint">Scala da 1 (facile) a 10 (elite). Lascia vuoto per catalogazione AI.</span>
+                        </label>
+                        <input type="number" @bind="_editDifficultyScore" min="1" max="10" step="0.5" placeholder="es. 4.5" class="ex-input" />
+                    </div>
+                    <div style="display:flex;align-items:flex-end;padding-bottom:.1rem">
+                        @if (_editDifficultyScore.HasValue)
+                        {
+                            <span class="diff-badge diff-@GetDiffClass(_editDifficultyScore.Value)" style="font-size:.95rem;padding:.35rem .75rem">
+                                @_editDifficultyScore.Value.ToString("0.0") — @GetDiffLabel(_editDifficultyScore.Value)
+                            </span>
+                        }
+                        else
+                        {
+                            <span class="diff-badge diff-none" style="font-size:.9rem;padding:.35rem .75rem">Nessun punteggio</span>
+                        }
+                    </div>
+                </div>
+
+                <div class="form-row">
+                    <label>Titolo *</label>
+                    <input @bind="_editModal.Title" placeholder="Titolo breve dell'esercizio" class="ex-input" />
+                </div>
+
+                <div class="form-row">
+                    <label>Descrizione estesa</label>
+                    <textarea @bind="_editModal.ExtendedDescription" rows="5" placeholder="Descrizione dettagliata..." class="ex-textarea"></textarea>
+                </div>
+            </div>
+
+            <div class="modal-actions">
+                <button type="button" class="btn-cancel" @onclick="CloseEditModal">Annulla</button>
+                <button type="button" class="btn-save" @onclick="SaveExerciseAsync">Salva</button>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- ════════════════ NEW CATEGORY MODAL ════════════════ -->
+@if (_showCategoryModal)
+{
+    <div class="coach-modal-backdrop" @onclick="CloseCategoryModal">
+        <div class="coach-modal" @onclick:stopPropagation="true">
+            <div class="coach-modal-head">
+                <div>
+                    <p class="modal-kicker">Categorie</p>
+                    <h3>Nuova categoria</h3>
+                </div>
+                <button type="button" class="modal-close" @onclick="CloseCategoryModal">Chiudi</button>
+            </div>
+
+            <div class="form-row">
+                <label>Nome categoria *</label>
+                <input @bind="_newCategoryName" class="ex-input" placeholder="Es. Tecnica avanzata" />
+            </div>
+
+            <p class="muted">Lo slug viene generato automaticamente.</p>
+
+            <div class="modal-actions">
+                <button type="button" class="btn-cancel" @onclick="CloseCategoryModal">Annulla</button>
+                <button type="button" class="btn-save" @onclick="SaveCategoryAsync">Crea categoria</button>
+            </div>
+        </div>
+    </div>
+}
+
+<!-- ════════════════ MEDIA MODAL ════════════════ -->
+@if (_mediaExercise != null)
+{
+    <div class="coach-modal-backdrop" @onclick="CloseMediaModal">
+        <div class="coach-modal coach-modal-wide" @onclick:stopPropagation="true">
+            <div class="coach-modal-head">
+                <div>
+                    <p class="modal-kicker">Media</p>
+                    <h3>@_mediaExercise.Title</h3>
+                </div>
+                <button type="button" class="modal-close" @onclick="CloseMediaModal">Chiudi</button>
+            </div>
+
+            <!-- Upload area -->
+            <div class="media-upload-area">
+                <p class="muted" style="margin-bottom:.5rem">Carica foto o video (max 50 MB per file):</p>
+                <InputFile OnChange="HandleMediaUpload" multiple accept="image/*,video/*" class="media-file-input" />
+                @if (_uploading)
+                {
+                    <p class="muted" style="margin-top:.5rem">Caricamento in corso...</p>
+                }
+            </div>
+
+            <!-- Media grid -->
+            @if (_mediaList.Count == 0)
+            {
+                <p class="muted" style="padding:.5rem 0">Nessun media caricato per questo esercizio.</p>
+            }
+            else
+            {
+                <div class="media-grid">
+                    @foreach (var m in _mediaList)
+                    {
+                        var src = $"/uploads/exercises/{_mediaExercise.Id}/{m.FileName}";
+                        <div class="media-item">
+                            @if (m.MediaType == "photo")
+                            {
+                                <img src="@src" alt="@m.FileName" class="media-thumb" />
+                            }
+                            else
+                            {
+                                <video src="@src" class="media-thumb" controls></video>
+                            }
+                            <div class="media-info">
+                                <span class="media-name" title="@m.FileName">@TruncateFileName(m.FileName)</span>
+                                <span class="media-type-badge">@m.MediaType</span>
+                            </div>
+                            <button type="button" class="btn-icon danger media-delete" @onclick="() => DeleteMediaAsync(m)" title="Elimina">🗑️</button>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+}
+
+<!-- ════════════════ DELETE CONFIRM MODAL ════════════════ -->
+@if (_deleteTarget != null)
+{
+    <div class="coach-modal-backdrop" @onclick="CancelDelete">
+        <div class="coach-modal" @onclick:stopPropagation="true">
+            <div class="coach-modal-head">
+                <div><h3>Elimina esercizio</h3></div>
+                <button type="button" class="modal-close" @onclick="CancelDelete">Chiudi</button>
+            </div>
+            <p>Sei sicuro di voler eliminare <strong>@_deleteTarget.Title</strong>? L'operazione non è reversibile.</p>
+            <div class="modal-actions">
+                <button type="button" class="btn-cancel" @onclick="CancelDelete">Annulla</button>
+                <button type="button" class="btn-danger" @onclick="DeleteExerciseAsync">Elimina</button>
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    // ── State ──────────────────────────────────────────────────────────────
+    List<ExerciseCategory> _categories = [];
+    List<Exercise>         _exercises  = [];
+    int?                   _hubModalCategoryId;
+    string                 _hubModalTitle = "";
+    string                 _hubSearch = "";
+    bool                   _showHubModal;
+    bool                   _loading   = true;
+    string                 _msg       = "";
+    bool                   _ok        = true;
+    int                    _totalExercisesCount;
+    Dictionary<int, int>   _categoryCounts = [];
+
+    // Edit modal
+    Exercise? _editModal;
+
+    // New category modal
+    bool   _showCategoryModal;
+    string _newCategoryName = "";
+
+    // Media modal
+    Exercise?             _mediaExercise;
+    List<ExerciseMedia>   _mediaList   = [];
+    bool                  _uploading   = false;
+
+    // Delete confirm    
+    Exercise? _deleteTarget;
+
+    // AI scoring
+    bool _scoring;
+    bool _isAdmin;
+
+    // Difficulty filter in hub modal
+    int _diffFilterMin; // 0 = no filter; else min of range
+    string _hubDifficultySort = "none";
+
+    // Difficulty score edit helper
+    decimal? _editDifficultyScore;
+
+    // ── Lifecycle ──────────────────────────────────────────────────────────
+    protected override async Task OnInitializedAsync()
+    {
+        var auth = await AuthProvider.GetAuthenticationStateAsync();
+        _isAdmin = auth.User.IsInRole("Admin");
+        _categories = await ExerciseService.GetCategoriesAsync();
+        await RefreshCategoryCountersAsync();
+    }
+
+    // ── AI Catalogation ────────────────────────────────────────────────────
+    async Task CatalogueExercisesAsync()
+    {
+        _scoring = true;
+        _msg = "";
+        try
+        {
+            var updated = await ExerciseScoring.ScoreExercisesAsync(forceRescoreAll: false);
+            _msg = updated == 0
+                ? "Tutti gli esercizi hanno già un punteggio."
+                : $"{updated} esercizi catalogati con punteggio di difficoltà.";
+            _ok = true;
+        }
+        catch (Exception ex)
+        {
+            _msg = $"Errore catalogazione: {ex.Message}";
+            _ok = false;
+        }
+        finally
+        {
+            _scoring = false;
+        }
+    }
+
+    async Task LoadHubExercisesAsync()
+    {
+        _loading = true;
+        var all = await ExerciseService.GetExercisesAsync(_hubModalCategoryId, _hubSearch);
+        IEnumerable<Exercise> filtered = _diffFilterMin == 0 ? all : all.Where(e =>
+        {
+            if (!e.DifficultyScore.HasValue) return false;
+            var (lo, hi) = DiffFilterRange(_diffFilterMin);
+            return e.DifficultyScore.Value >= lo && e.DifficultyScore.Value <= hi;
+        });
+
+        _exercises = ApplyDifficultySort(filtered, _hubDifficultySort).ToList();
+        _loading = false;
+    }
+
+    void OnDiffFilterChanged(ChangeEventArgs e)
+    {
+        _diffFilterMin = int.TryParse(e.Value?.ToString(), out var v) ? v : 0;
+        _ = LoadHubExercisesAsync().ContinueWith(_ => InvokeAsync(StateHasChanged));
+    }
+
+    void ToggleHubDifficultySort()
+    {
+        _hubDifficultySort = _hubDifficultySort switch
+        {
+            "none" => "asc",
+            "asc" => "desc",
+            _ => "none"
+        };
+
+        _ = LoadHubExercisesAsync().ContinueWith(_ => InvokeAsync(StateHasChanged));
+    }
+
+    static (decimal lo, decimal hi) DiffFilterRange(int min) => min switch
+    {
+        1 => (1m, 2.9m),
+        2 => (2m, 4.0m),
+        4 => (4m, 6.0m),
+        6 => (6m, 8.0m),
+        8 => (8m, 10m),
+        _ => (1m, 10m)
+    };
+
+    // ── Hub modal ──────────────────────────────────────────────────────────
+    async Task OpenHubModalAsync(int? catId, string title)
+    {
+        _hubModalCategoryId = catId;
+        _hubModalTitle = title;
+        _hubSearch = "";
+        _diffFilterMin = 0;
+        _hubDifficultySort = "none";
+        _showHubModal = true;
+        await LoadHubExercisesAsync();
+    }
+
+    void CloseHubModal()
+    {
+        _showHubModal = false;
+        _hubSearch = "";
+        _hubModalTitle = "";
+        _diffFilterMin = 0;
+        _hubDifficultySort = "none";
+    }
+
+    async Task RefreshCategoryCountersAsync()
+    {
+        var allExercises = await ExerciseService.GetExercisesAsync();
+        _totalExercisesCount = allExercises.Count;
+        _categoryCounts = allExercises
+            .GroupBy(x => x.CategoryId)
+            .ToDictionary(g => g.Key, g => g.Count());
+    }
+
+    int GetCategoryCount(int categoryId) => _categoryCounts.TryGetValue(categoryId, out var count) ? count : 0;
+
+    static string GetCategoryHint(string slug) => slug switch
+    {
+        "FORZA" => "Resistenza specifica e potenza del gesto.",
+        "EQUILIBRIO" => "Controllo posturale e stabilita in tiro.",
+        "COORDINAZIONE" => "Timing tecnico e fluidita della sequenza.",
+        "GIOCHI" => "Varianti ludiche per ritmo e precisione.",
+        "MENTAL" => "Routine mentale, focus e gestione pressione.",
+        _ => "Filtra gli esercizi di questa categoria."
+    };
+
+    System.Timers.Timer? _hubSearchDebounce;
+    void OnHubSearchChanged(ChangeEventArgs e)
+    {
+        _hubSearch = e.Value?.ToString() ?? "";
+        _hubSearchDebounce?.Dispose();
+        _hubSearchDebounce = new System.Timers.Timer(350);
+        _hubSearchDebounce.Elapsed += async (_, _) =>
+        {
+            _hubSearchDebounce?.Dispose();
+            await InvokeAsync(async () => { await LoadHubExercisesAsync(); StateHasChanged(); });
+        };
+        _hubSearchDebounce.AutoReset = false;
+        _hubSearchDebounce.Start();
+    }
+
+    // ── Add / Edit modal ────────────────────────────────────────────────────
+    void OpenAddModal()
+    {
+        _editModal = new Exercise { CategoryId = _hubModalCategoryId ?? 0 };
+        _editDifficultyScore = null;
+        _msg = "";
+    }
+
+    void OpenCategoryModal()
+    {
+        _newCategoryName = "";
+        _showCategoryModal = true;
+        _msg = "";
+    }
+
+    void CloseCategoryModal() => _showCategoryModal = false;
+
+    async Task SaveCategoryAsync()
+    {
+        var name = _newCategoryName.Trim();
+        if (string.IsNullOrWhiteSpace(name))
+        {
+            _msg = "Il nome categoria e obbligatorio.";
+            _ok = false;
+            return;
+        }
+
+        try
+        {
+            var category = await ExerciseService.CreateCategoryAsync(name);
+            _categories = await ExerciseService.GetCategoriesAsync();
+            await RefreshCategoryCountersAsync();
+            await OpenHubModalAsync(category.Id, category.Name);
+
+            _showCategoryModal = false;
+            _msg = $"Categoria '{category.Name}' creata.";
+            _ok = true;
+        }
+        catch (Exception ex)
+        {
+            _msg = $"Errore creazione categoria: {ex.Message}";
+            _ok = false;
+        }
+    }
+
+    void OpenEditModal(Exercise ex)
+    {
+        _editModal = new Exercise
+        {
+            Id                   = ex.Id,
+            CategoryId           = ex.CategoryId,
+            Code                 = ex.Code,
+            Title                = ex.Title,
+            MinArrows            = ex.MinArrows,
+            ExtendedDescription  = ex.ExtendedDescription,
+            SortOrder            = ex.SortOrder,
+            DifficultyScore      = ex.DifficultyScore
+        };
+        _editDifficultyScore = ex.DifficultyScore;
+        _msg = "";
+    }
+
+    void CloseEditModal() => _editModal = null;
+
+    async Task SaveExerciseAsync()
+    {
+        if (_editModal == null) return;
+
+        if (_editModal.CategoryId == 0 || string.IsNullOrWhiteSpace(_editModal.Title))
+        {
+            _msg = "Categoria e titolo sono obbligatori.";
+            _ok  = false;
+            return;
+        }
+
+        // Apply scored difficulty before saving
+        _editModal.DifficultyScore = _editDifficultyScore.HasValue
+            ? Math.Clamp(_editDifficultyScore.Value, 1m, 10m)
+            : null;
+
+        try
+        {
+            if (_editModal.Id == 0)
+                await ExerciseService.CreateExerciseAsync(_editModal);
+            else
+                await ExerciseService.UpdateExerciseAsync(_editModal);
+        }
+        catch (Exception ex)
+        {
+            _msg = $"Errore durante il salvataggio: {ex.Message}";
+            _ok = false;
+            return;
+        }
+
+        _editModal = null;
+        _msg = "Salvato.";
+        _ok  = true;
+        await RefreshCategoryCountersAsync();
+        if (_showHubModal)
+            await LoadHubExercisesAsync();
+    }
+
+    // ── Delete ─────────────────────────────────────────────────────────────
+    void ConfirmDelete(Exercise ex) => _deleteTarget = ex;
+    void CancelDelete() => _deleteTarget = null;
+    async Task DeleteExerciseAsync()
+    {
+        if (_deleteTarget == null) return;
+
+        try
+        {
+            await ExerciseService.DeleteExerciseAsync(_deleteTarget.Id);
+            _deleteTarget = null;
+            _msg = "Esercizio eliminato.";
+            _ok  = true;
+            await RefreshCategoryCountersAsync();
+            if (_showHubModal)
+                await LoadHubExercisesAsync();
+        }
+        catch (Exception ex)
+        {
+            _msg = $"Errore durante eliminazione: {ex.Message}";
+            _ok = false;
+        }
+    }
+
+    // ── Media modal ────────────────────────────────────────────────────────
+    async Task OpenMediaModal(Exercise ex)
+    {
+        _msg = "";
+        _mediaExercise = ex;
+        _mediaList = [];
+
+        try
+        {
+            _mediaList = await ExerciseService.GetMediaAsync(ex.Id);
+        }
+        catch (Exception err)
+        {
+            _msg = $"Errore caricamento media: {err.Message}";
+            _ok = false;
+        }
+    }
+
+    void CloseMediaModal()
+    {
+        _mediaExercise = null;
+        _mediaList     = [];
+    }
+
+    async Task HandleMediaUpload(InputFileChangeEventArgs e)
+    {
+        if (_mediaExercise == null) return;
+        _uploading = true;
+
+        try
+        {
+            var uploadDir = Path.Combine(Env.WebRootPath, "uploads", "exercises", _mediaExercise.Id.ToString());
+            Directory.CreateDirectory(uploadDir);
+
+            foreach (var file in e.GetMultipleFiles(20))
+            {
+                var ext      = Path.GetExtension(file.Name).ToLowerInvariant();
+                var safeName = $"{Guid.NewGuid():N}{ext}";
+                var destPath = Path.Combine(uploadDir, safeName);
+
+                var isVideo = new[] { ".mp4", ".mov", ".avi", ".mkv", ".webm" }.Contains(ext);
+                var mediaType = isVideo ? "video" : "photo";
+
+                await using var fs = new FileStream(destPath, FileMode.Create);
+                await using var stream = file.OpenReadStream(maxAllowedSize: 50 * 1024 * 1024);
+                await stream.CopyToAsync(fs);
+
+                var media = await ExerciseService.AddMediaAsync(_mediaExercise.Id, mediaType, safeName);
+                _mediaList.Add(media);
+            }
+        }
+        catch (Exception ex)
+        {
+            _msg = $"Errore upload media: {ex.Message}";
+            _ok = false;
+        }
+        finally
+        {
+            _uploading = false;
+        }
+    }
+
+    async Task DeleteMediaAsync(ExerciseMedia m)
+    {
+        if (_mediaExercise == null) return;
+
+        try
+        {
+            var filePath = Path.Combine(Env.WebRootPath, "uploads", "exercises", _mediaExercise.Id.ToString(), m.FileName);
+            if (File.Exists(filePath)) File.Delete(filePath);
+            await ExerciseService.DeleteMediaAsync(m.Id);
+            _mediaList.Remove(m);
+        }
+        catch (Exception ex)
+        {
+            _msg = $"Errore eliminazione media: {ex.Message}";
+            _ok = false;
+        }
+    }
+
+    static string TruncateFileName(string name) =>
+        name.Length > 24 ? name[..20] + "…" + Path.GetExtension(name) : name;
+    static string GetDiffClass(decimal score) => score switch
+    {
+        <= 3m  => "low",
+        <= 5m  => "mid",
+        <= 7m  => "high",
+        <= 9m  => "vhigh",
+        _      => "max"
+    };
+
+    static string GetDiffLabel(decimal score) => score switch
+    {
+        <= 2m  => "Molto bassa",
+        <= 4m  => "Bassa",
+        <= 6m  => "Media",
+        <= 8m  => "Alta",
+        _      => "Massima"
+    };
+
+    static IEnumerable<Exercise> ApplyDifficultySort(IEnumerable<Exercise> exercises, string sortMode) => sortMode switch
+    {
+        "asc" => exercises
+            .OrderBy(e => !e.DifficultyScore.HasValue)
+            .ThenBy(e => e.DifficultyScore)
+            .ThenBy(e => e.Title),
+        "desc" => exercises
+            .OrderBy(e => !e.DifficultyScore.HasValue)
+            .ThenByDescending(e => e.DifficultyScore)
+            .ThenBy(e => e.Title),
+        _ => exercises
+    };
+
+    string GetHubDifficultySortLabel() => _hubDifficultySort switch
+    {
+        "asc" => "Difficolt\u00e0 \u2191",
+        "desc" => "Difficolt\u00e0 \u2193",
+        _ => "Ordina diff."
+    };
+
+    string GetHubDifficultySortTitle() => _hubDifficultySort switch
+    {
+        "asc" => "Ordinamento per difficolt\u00e0 crescente",
+        "desc" => "Ordinamento per difficolt\u00e0 decrescente",
+        _ => "Ordine standard"
+    };
+}

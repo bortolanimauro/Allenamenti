@@ -1,0 +1,364 @@
+@page "/settings"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = "Admin")]
+@using Microsoft.AspNetCore.Components.Forms
+@using Microsoft.AspNetCore.Components.Web
+@inject IDocumentCatalogService DocumentCatalogService
+@inject IGeminiGroundedChatService GeminiChatService
+@inject IDatabaseConfigService DbConfigService
+
+<PageTitle>Programma Allenamenti – Impostazioni</PageTitle>
+
+<div class="settings-shell">
+    <section class="settings-card">
+        <p class="kicker">Configurazione</p>
+        <h1>Impostazioni</h1>
+        <p>
+            Gestisci le fonti tecniche utilizzate per la generazione dei programmi di allenamento e
+            avvia la pre-elaborazione per velocizzare le richieste successive.
+        </p>
+
+        <div class="metrics">
+            <span>AI: @(GeminiChatService.IsConfigured ? "operativa" : "non configurata")</span>
+            <span>Fonti caricate: @documents.Count</span>
+        </div>
+    </section>
+
+    @if (!string.IsNullOrWhiteSpace(infoMessage))
+    {
+        <div class="alert info">@infoMessage</div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="alert error">@errorMessage</div>
+    }
+
+    <section class="settings-card settings-actions-card">
+        <h2>Hub impostazioni</h2>
+        <p>Apri i pannelli dedicati solo quando servono.</p>
+
+        <div class="settings-actions-grid">
+            <button type="button" class="settings-action" @onclick="OpenSourcesModal">
+                <span class="settings-action-kicker">Sorgenti</span>
+                <strong>Gestisci fonti tecniche</strong>
+                <span>Upload, indicizzazione e lista documenti caricati.</span>
+            </button>
+            <button type="button" class="settings-action" @onclick="OpenDbModal">
+                <span class="settings-action-kicker">Database</span>
+                <strong>Connessione SQL</strong>
+                <span>Host, credenziali e salvataggio configurazione.</span>
+            </button>
+        </div>
+    </section>
+</div>
+
+@if (_showSourcesModal)
+{
+    <div class="settings-modal-backdrop" @onclick="CloseSourcesModal">
+        <div class="settings-modal" @onclick:stopPropagation="true">
+            <div class="settings-modal-head">
+                <h2>Fonti tecniche</h2>
+                <button type="button" class="settings-modal-close" @onclick="CloseSourcesModal">Chiudi</button>
+            </div>
+
+            <p>Carica documenti PDF o testo: vengono indicizzati subito e usati nella generazione dei programmi.</p>
+
+            <label class="upload-box" for="runtime-sources">
+                <strong>Seleziona PDF/TXT/MD...</strong>
+                <span>Massimo @MaxFileSizeLabel per file</span>
+                <InputFile id="runtime-sources" OnChange="UploadSourcesAsync" multiple accept="@AcceptAttribute" />
+            </label>
+
+            <div class="actions">
+                <button type="button" class="btn btn-primary tg-btn-primary" @onclick="WarmupSummariesAsync" disabled="@isWarmupRunning">
+                    @(isWarmupRunning ? "Pre-elaborazione in corso..." : "Pre-elabora fonti")
+                </button>
+                <button type="button" class="btn btn-outline-secondary tg-btn-sm" @onclick="ReloadAsync" disabled="@isUploadRunning || isWarmupRunning">
+                    Aggiorna elenco
+                </button>
+            </div>
+
+            <section class="settings-modal-section">
+                <h3>Fonti disponibili</h3>
+
+                @if (documents.Count == 0)
+                {
+                    <p>Nessuna fonte disponibile.</p>
+                }
+                else
+                {
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>File</th>
+                                    <th>Dimensione</th>
+                                    <th>Tipo</th>
+                                    <th>Caricato</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var document in documents)
+                                {
+                                    <tr>
+                                        <td>@document.OriginalFileName</td>
+                                        <td>@FormatSize(document.SizeBytes)</td>
+                                        <td>@document.MimeType</td>
+                                        <td>@document.UploadedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </section>
+        </div>
+    </div>
+}
+
+@if (_showDbModal)
+{
+    <div class="settings-modal-backdrop" @onclick="CloseDbModal">
+        <div class="settings-modal settings-modal-narrow" @onclick:stopPropagation="true">
+            <div class="settings-modal-head">
+                <h2>Connessione al database</h2>
+                <button type="button" class="settings-modal-close" @onclick="CloseDbModal">Chiudi</button>
+            </div>
+
+            <p>Modifica i parametri di connessione al database SQL Server. Dopo aver salvato, riavvia l'applicazione.</p>
+
+            @if (!string.IsNullOrEmpty(_dbMsg))
+            {
+                <div class="alert @(_dbOk ? "info" : "error")">@_dbMsg</div>
+            }
+
+            <div class="distribution-single-grid">
+                <label>Host / IP<input @bind="_dbCfg.Host" class="form-control tg-control" /></label>
+                <label>Porta<input @bind="_dbCfg.Port" type="number" class="form-control tg-control" /></label>
+                <label>Database<input @bind="_dbCfg.DatabaseName" class="form-control tg-control" /></label>
+                <label>Utente<input @bind="_dbCfg.Username" class="form-control tg-control" /></label>
+                <label>Password<input @bind="_dbCfg.Password" type="password" class="form-control tg-control" /></label>
+            </div>
+
+            <div class="actions" style="margin-top:.75rem">
+                <button type="button" class="btn btn-primary tg-btn-primary" @onclick="SaveDbConfigAsync">Salva configurazione DB</button>
+            </div>
+
+            <div class="db-summary">
+                <p class="muted" style="font-size:.82rem">Riepilogo configurazione (sicuro)</p>
+                <ul>
+                    <li><strong>Stato:</strong> @(DbConfigService.IsConfigured ? "Configurata" : "Non configurata")</li>
+                    <li><strong>Server:</strong> @(_dbCfg.Host):@(_dbCfg.Port)</li>
+                    <li><strong>Database:</strong> @_dbCfg.DatabaseName</li>
+                    <li><strong>Utente:</strong> @_dbCfg.Username</li>
+                    <li><strong>Password:</strong> nascosta</li>
+                </ul>
+            </div>
+        </div>
+    </div>
+}
+
+<style>
+    .settings-actions-card { display: grid; gap: .8rem; }
+    .settings-actions-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+    .settings-action {
+        border: 1px solid #d6e2de;
+        background: linear-gradient(180deg, #fbfdfc 0%, #f3f8f6 100%);
+        border-radius: 14px;
+        padding: .95rem;
+        display: grid;
+        gap: .3rem;
+        text-align: left;
+        cursor: pointer;
+    }
+    .settings-action strong { color: #1a3f3d; }
+    .settings-action span { color: #557068; font-size: .85rem; }
+    .settings-action-kicker {
+        font-size: .72rem !important;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: .05em;
+        color: #8a5f38 !important;
+    }
+    .settings-modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background: rgba(16, 24, 24, .45);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 1rem;
+        z-index: 1000;
+    }
+    .settings-modal {
+        width: min(1180px, 100%);
+        max-height: 90vh;
+        overflow: auto;
+        background: #fff;
+        border-radius: 18px;
+        box-shadow: 0 18px 60px rgba(0,0,0,.22);
+        padding: 1.1rem;
+        display: grid;
+        gap: .9rem;
+    }
+    .settings-modal-narrow { width: min(780px, 100%); }
+    .settings-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+    .settings-modal-head h2 { margin: 0; color: #1a3f3d; font-size: 1.05rem; }
+    .settings-modal-close {
+        border: 1px solid #d0e0dc;
+        background: transparent;
+        border-radius: 999px;
+        padding: .35rem .7rem;
+        cursor: pointer;
+    }
+    .settings-modal-section { display: grid; gap: .6rem; }
+    .settings-modal-section h3 { margin: 0; font-size: .95rem; color: #1a3f3d; }
+    .db-summary { margin-top: .6rem; padding: .7rem .8rem; border: 1px solid #d6e2de; border-radius: 10px; background: #f8fbfa; }
+    .db-summary ul { margin: .3rem 0 0; padding-left: 1.1rem; font-size: .82rem; color: #355650; }
+    .db-summary li { margin: .15rem 0; }
+    @@media (max-width: 900px) {
+        .settings-actions-grid { grid-template-columns: 1fr; }
+    }
+</style>
+
+@code {
+    private List<StoredDocument> documents = [];
+    private string? infoMessage;
+    private string? errorMessage;
+    private bool isUploadRunning;
+    private bool isWarmupRunning;
+    private bool _showSourcesModal;
+    private bool _showDbModal;
+    private TestGemini.Models.DatabaseConfig _dbCfg = new();
+    private string _dbMsg = "";
+    private bool _dbOk;
+
+    private string SourceFolderPath => DocumentCatalogService.GetSourceFolderPath();
+    private string AcceptAttribute => string.Join(',', DocumentCatalogService.AllowedExtensions);
+    private string MaxFileSizeLabel => $"{DocumentCatalogService.MaxFileSizeBytes / 1024 / 1024} MB";
+
+    protected override async Task OnInitializedAsync()
+    {
+        await ReloadAsync();
+        _dbCfg = DbConfigService.GetConfig() ?? new TestGemini.Models.DatabaseConfig();
+    }
+
+    private async Task ReloadAsync()
+    {
+        documents = (await DocumentCatalogService.ListAsync()).ToList();
+    }
+
+    private async Task UploadSourcesAsync(InputFileChangeEventArgs args)
+    {
+        infoMessage = null;
+        errorMessage = null;
+        isUploadRunning = true;
+
+        var uploadedCount = 0;
+        var failures = new List<string>();
+
+        foreach (var file in args.GetMultipleFiles(30))
+        {
+            try
+            {
+                await using var stream = file.OpenReadStream(DocumentCatalogService.MaxFileSizeBytes);
+                _ = await DocumentCatalogService.ImportSourceAsync(stream, file.Name, file.ContentType, file.Size);
+                uploadedCount++;
+            }
+            catch (Exception ex)
+            {
+                failures.Add($"{file.Name}: {ex.Message}");
+            }
+        }
+
+        await ReloadAsync();
+
+        if (uploadedCount > 0)
+        {
+            infoMessage = uploadedCount == 1
+                ? "1 fonte aggiunta e indicizzata."
+                : $"{uploadedCount} fonti aggiunte e indicizzate.";
+        }
+
+        if (failures.Count > 0)
+        {
+            errorMessage = string.Join(Environment.NewLine, failures);
+        }
+
+        isUploadRunning = false;
+    }
+
+    private async Task WarmupSummariesAsync()
+    {
+        if (documents.Count == 0)
+        {
+            infoMessage = "Nessuna fonte da convertire.";
+            return;
+        }
+
+        infoMessage = null;
+        errorMessage = null;
+        isWarmupRunning = true;
+
+        try
+        {
+            using var timeoutCts = new CancellationTokenSource(TimeSpan.FromMinutes(8));
+            await GeminiChatService.WarmupSummariesAsync(documents.Select(document => document.Id).ToArray(), timeoutCts.Token);
+            infoMessage = "Conversione completata: cache leggera aggiornata.";
+        }
+        catch (OperationCanceledException)
+        {
+            errorMessage = "Timeout durante la conversione delle fonti.";
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isWarmupRunning = false;
+        }
+    }
+
+    private static string FormatSize(long sizeBytes)
+    {
+        const double kilo = 1024;
+        const double mega = kilo * 1024;
+
+        if (sizeBytes >= mega)
+        {
+            return $"{sizeBytes / mega:0.0} MB";
+        }
+
+        if (sizeBytes >= kilo)
+        {
+            return $"{sizeBytes / kilo:0.0} KB";
+        }
+
+        return $"{sizeBytes} B";
+    }
+
+    private async Task SaveDbConfigAsync()
+    {
+        try
+        {
+            await DbConfigService.SaveConfigAsync(_dbCfg);
+            _dbOk = true;
+            _dbMsg = "Configurazione salvata. Riavvia l'applicazione per applicare le modifiche.";
+        }
+        catch (Exception ex)
+        {
+            _dbOk = false;
+            _dbMsg = $"Errore: {ex.Message}";
+        }
+    }
+
+    private void OpenSourcesModal() => _showSourcesModal = true;
+
+    private void CloseSourcesModal() => _showSourcesModal = false;
+
+    private void OpenDbModal() => _showDbModal = true;
+
+    private void CloseDbModal() => _showDbModal = false;
+}

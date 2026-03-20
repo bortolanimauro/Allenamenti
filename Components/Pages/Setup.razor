@@ -1,0 +1,266 @@
+@page "/setup"
+@rendermode InteractiveServer
+@using Microsoft.AspNetCore.Identity
+@using Microsoft.EntityFrameworkCore
+@using TestGemini.Data
+@using TestGemini.Models
+@inject IDatabaseConfigService DbConfigService
+@inject NavigationManager Nav
+@inject IWebHostEnvironment Env
+
+<PageTitle>Configurazione iniziale</PageTitle>
+
+<div class="setup-shell">
+    <div class="setup-card">
+        <p class="setup-eyebrow">Prima configurazione</p>
+        <h1 class="setup-title">Programma Allenamenti</h1>
+        <p class="setup-desc">
+            Configura la connessione al database SQL Server e inizializza lo schema
+            per la prima esecuzione del sistema.
+        </p>
+
+        @if (!string.IsNullOrEmpty(_message))
+        {
+            <div class="setup-alert @(_isSuccess ? "success" : "error")">@_message</div>
+        }
+
+        @if (_done)
+        {
+            <div class="setup-done">
+                <h2>✓ Setup completato</h2>
+                <p>Utente amministratore creato:</p>
+                <div class="cred-box">
+                    <div><strong>Email:</strong> @_adminEmail</div>
+                    <div><strong>Password:</strong> <code>@_adminPassword</code></div>
+                </div>
+                <p class="setup-warn">⚠ Salva queste credenziali e <strong>cambia la password</strong> al primo accesso.</p>
+                <p>Riavvia l'applicazione, poi accedi con le credenziali sopra.</p>
+            </div>
+        }
+        else
+        {
+            <section class="setup-section">
+                <h2>Connessione al database</h2>
+                <div class="setup-grid">
+                    <label>
+                        Host / IP
+                        <input @bind="_config.Host" class="setup-input" placeholder="localhost" />
+                    </label>
+                    <label>
+                        Porta
+                        <input @bind="_config.Port" type="number" class="setup-input" />
+                    </label>
+                    <label>
+                        Nome database
+                        <input @bind="_config.DatabaseName" class="setup-input" placeholder="TestGemini" />
+                    </label>
+                    <label>
+                        Utente SQL
+                        <input @bind="_config.Username" class="setup-input" placeholder="sa" />
+                    </label>
+                    <label class="full">
+                        Password SQL
+                        <input @bind="_config.Password" type="password" class="setup-input" />
+                    </label>
+                </div>
+
+                <div class="setup-actions">
+                    <button class="btn-setup-outline" @onclick="TestConnectionAsync" disabled="@_busy">
+                        @(_busy && _phase == "test" ? "Test in corso..." : "Testa connessione")
+                    </button>
+                    <button class="btn-setup-primary" @onclick="InitializeAsync" disabled="@_busy">
+                        @(_busy && _phase == "init" ? "Inizializzazione..." : "Inizializza e crea admin")
+                    </button>
+                </div>
+            </section>
+        }
+    </div>
+</div>
+
+<style>
+    .setup-shell { min-height: 100vh; background: #f0f4f3; display: flex; align-items: flex-start; justify-content: center; padding: 3rem 1rem; }
+    .setup-card { background: #fff; border-radius: 20px; padding: 2.5rem; width: 100%; max-width: 560px; box-shadow: 0 6px 32px rgba(0,0,0,.1); }
+    .setup-eyebrow { font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; color: #5d9e7c; font-weight: 700; margin-bottom: .25rem; }
+    .setup-title { font-size: 2rem; font-weight: 800; color: #1a3f3d; margin-bottom: .5rem; }
+    .setup-desc { color: #5a7a72; margin-bottom: 1.5rem; }
+    .setup-section h2 { font-size: 1.1rem; font-weight: 700; color: #1a3f3d; margin-bottom: 1rem; }
+    .setup-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; }
+    .setup-grid label { display: grid; gap: .3rem; font-size: .85rem; color: #4a6a62; font-weight: 600; }
+    .setup-grid label.full { grid-column: 1 / -1; }
+    .setup-input { border: 1px solid #d0e0dc; border-radius: 8px; padding: .55rem .8rem; font-size: .92rem; width: 100%; outline: none; transition: border-color .15s; }
+    .setup-input:focus { border-color: #1a3f3d; }
+    .setup-actions { display: flex; gap: .75rem; margin-top: 1.25rem; flex-wrap: wrap; }
+    .btn-setup-primary { background: #1a3f3d; color: #fff; border: none; border-radius: 10px; padding: .65rem 1.4rem; font-weight: 700; cursor: pointer; }
+    .btn-setup-primary:disabled { opacity: .5; cursor: not-allowed; }
+    .btn-setup-outline { background: transparent; color: #1a3f3d; border: 2px solid #1a3f3d; border-radius: 10px; padding: .6rem 1.35rem; font-weight: 700; cursor: pointer; }
+    .btn-setup-outline:disabled { opacity: .5; cursor: not-allowed; }
+    .setup-alert { border-radius: 10px; padding: .8rem 1rem; margin-bottom: 1rem; font-size: .9rem; }
+    .setup-alert.success { background: #e4f7ed; color: #1f6342; }
+    .setup-alert.error { background: #fce8e4; color: #8b2b1a; }
+    .setup-done h2 { color: #1f6342; margin-bottom: .75rem; }
+    .cred-box { background: #f5f9f7; border-radius: 10px; padding: 1rem; margin: .75rem 0; font-size: .95rem; }
+    .setup-warn { color: #8b5a1a; font-size: .88rem; }
+</style>
+
+@code {
+    private DatabaseConfig _config = new();
+    private string _message = "";
+    private bool _isSuccess;
+    private bool _busy;
+    private string _phase = "";
+    private bool _done;
+    private string _adminEmail = "";
+    private string _adminPassword = "";
+
+    protected override void OnInitialized()
+    {
+        var existing = DbConfigService.GetConfig();
+        if (existing is not null) _config = existing;
+    }
+
+    private async Task TestConnectionAsync()
+    {
+        _message = "";
+        _busy = true;
+        _phase = "test";
+        await Task.Yield();
+
+        try
+        {
+            var opts = new DbContextOptionsBuilder<ApplicationDbContext>()
+                .UseNpgsql(_config.ToConnectionString())
+                .Options;
+            await using var db = new ApplicationDbContext(opts);
+            var canConnect = await db.Database.CanConnectAsync();
+            _isSuccess = canConnect;
+            _message = canConnect ? "Connessione riuscita!" : "Impossibile connettersi al database.";
+        }
+        catch (Exception ex)
+        {
+            _isSuccess = false;
+            _message = $"Errore: {ex.Message}";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task InitializeAsync()
+    {
+        if (!_config.IsComplete)
+        {
+            _isSuccess = false;
+            _message = "Completa tutti i campi prima di procedere.";
+            return;
+        }
+
+        _message = "";
+        _busy = true;
+        _phase = "init";
+        await Task.Yield();
+
+        try
+        {
+            var opts = new DbContextOptionsBuilder<ApplicationDbContext>()
+                .UseNpgsql(_config.ToConnectionString())
+                .Options;
+            await using var db = new ApplicationDbContext(opts);
+
+            // Apply EF migrations so schema stays consistent across environments.
+            await db.Database.MigrateAsync();
+
+            // Seed roles
+            foreach (var role in AppRoles.All)
+            {
+                if (!await db.Roles.AnyAsync(r => r.Name == role))
+                    db.Roles.Add(new IdentityRole { Id = Guid.NewGuid().ToString(), Name = role, NormalizedName = role.ToUpperInvariant(), ConcurrencyStamp = Guid.NewGuid().ToString() });
+            }
+            await db.SaveChangesAsync();
+
+            // Create admin user
+            _adminEmail = "admin@archery.local";
+            _adminPassword = GeneratePassword();
+            var hasher = new PasswordHasher<ApplicationUser>();
+            var admin = new ApplicationUser
+            {
+                Id = Guid.NewGuid().ToString(),
+                UserName = _adminEmail,
+                NormalizedUserName = _adminEmail.ToUpperInvariant(),
+                Email = _adminEmail,
+                NormalizedEmail = _adminEmail.ToUpperInvariant(),
+                DisplayName = "Amministratore",
+                IsEnabled = true,
+                EmailConfirmed = true,
+                SecurityStamp = Guid.NewGuid().ToString(),
+                ConcurrencyStamp = Guid.NewGuid().ToString()
+            };
+            admin.PasswordHash = hasher.HashPassword(admin, _adminPassword);
+
+            if (!await db.Users.AnyAsync(u => u.NormalizedEmail == admin.NormalizedEmail))
+            {
+                db.Users.Add(admin);
+                await db.SaveChangesAsync();
+
+                var adminRole = await db.Roles.FirstAsync(r => r.Name == AppRoles.Admin);
+                db.UserRoles.Add(new IdentityUserRole<string> { UserId = admin.Id, RoleId = adminRole.Id });
+                await db.SaveChangesAsync();
+            }
+
+            // Create a disabled test athlete account only in local development.
+            if (Env.IsDevelopment())
+            {
+                const string athleteTestEmail = "atletatest@archery.local";
+                const string athleteTestPassword = "AtletaTest!1";
+                var normalizedAthleteEmail = athleteTestEmail.ToUpperInvariant();
+                if (!await db.Users.AnyAsync(u => u.NormalizedEmail == normalizedAthleteEmail))
+                {
+                    var athlete = new ApplicationUser
+                    {
+                        Id = Guid.NewGuid().ToString(),
+                        UserName = athleteTestEmail,
+                        NormalizedUserName = normalizedAthleteEmail,
+                        Email = athleteTestEmail,
+                        NormalizedEmail = normalizedAthleteEmail,
+                        DisplayName = "atletaTest",
+                        IsEnabled = false,
+                        EmailConfirmed = true,
+                        SecurityStamp = Guid.NewGuid().ToString(),
+                        ConcurrencyStamp = Guid.NewGuid().ToString()
+                    };
+                    athlete.PasswordHash = hasher.HashPassword(athlete, athleteTestPassword);
+
+                    db.Users.Add(athlete);
+                    await db.SaveChangesAsync();
+
+                    var athleteRole = await db.Roles.FirstAsync(r => r.Name == AppRoles.Athlete);
+                    db.UserRoles.Add(new IdentityUserRole<string> { UserId = athlete.Id, RoleId = athleteRole.Id });
+                    await db.SaveChangesAsync();
+                }
+            }
+
+            // Save config to file
+            await DbConfigService.SaveConfigAsync(_config);
+
+            _done = true;
+            _isSuccess = true;
+            _message = "";
+        }
+        catch (Exception ex)
+        {
+            _isSuccess = false;
+            _message = $"Errore durante l'inizializzazione: {ex.Message}";
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private static string GeneratePassword()
+    {
+        const string chars = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789";
+        var rng = new Random();
+        return new string([.. Enumerable.Range(0, 12).Select(_ => chars[rng.Next(chars.Length)])]) + "!1";
+    }
+}

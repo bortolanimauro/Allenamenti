@@ -1,0 +1,52 @@
+@page
+@model TestGemini.Pages.Account.LoginModel
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Accedi – Programma Allenamenti</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" />
+    <style>
+        body { background: #f0f4f3; display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+        .auth-card { background: #fff; border-radius: 16px; padding: 2.5rem; width: 100%; max-width: 420px; box-shadow: 0 4px 24px rgba(0,0,0,.08); }
+        .auth-title { font-size: 1.5rem; font-weight: 700; color: #1a3f3d; margin-bottom: 0.25rem; }
+        .auth-sub { color: #6e877f; font-size: .9rem; margin-bottom: 1.75rem; }
+        .btn-primary { background: #1a3f3d; border-color: #1a3f3d; }
+        .btn-primary:hover { background: #0f2c2a; border-color: #0f2c2a; }
+    </style>
+</head>
+<body>
+<div class="auth-card">
+    <p class="auth-title">Tiro con l'arco</p>
+    <p class="auth-sub">Accedi al programma allenamenti</p>
+
+    @if (!string.IsNullOrEmpty(Model.ErrorMessage))
+    {
+        <div class="alert alert-danger py-2">@Model.ErrorMessage</div>
+    }
+
+    <form method="post">
+        <div class="mb-3">
+            <label asp-for="Input.Email" class="form-label">Email</label>
+            <input asp-for="Input.Email" class="form-control" autocomplete="email" />
+            <span asp-validation-for="Input.Email" class="text-danger small"></span>
+        </div>
+        <div class="mb-3">
+            <label asp-for="Input.Password" class="form-label">Password</label>
+            <input asp-for="Input.Password" type="password" class="form-control" autocomplete="current-password" />
+            <span asp-validation-for="Input.Password" class="text-danger small"></span>
+        </div>
+        <div class="mb-3 form-check">
+            <input asp-for="Input.RememberMe" type="checkbox" class="form-check-input" />
+            <label asp-for="Input.RememberMe" class="form-check-label">Ricordami</label>
+        </div>
+        <button type="submit" class="btn btn-primary w-100">Accedi</button>
+    </form>
+    <hr class="my-3" />
+    <p class="text-center small text-muted mb-0">
+        Non hai un account? <a href="/account/register">Registrati</a>
+    </p>
+</div>
+</body>
+</html>

@@ -1,0 +1,332 @@
+@page "/athlete"
+@rendermode InteractiveServer
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Athlete,Admin")]
+@using System.Security.Claims
+@using System.Text.Json
+@using TestGemini.Data
+@using TestGemini.Models
+@using TestGemini.Services
+@inject IPublishedPlanService PlanService
+@inject IExerciseService ExerciseService
+@inject AuthenticationStateProvider AuthProvider
+
+<PageTitle>I miei programmi</PageTitle>
+
+<div class="athlete-shell">
+    <div class="athlete-header">
+        <h1>I miei programmi di allenamento</h1>
+        <p class="muted">Qui trovi i programmi pubblicati per te, con andamento del carico e dettaglio sessioni.</p>
+    </div>
+
+    @if (_plans.Count == 0)
+    {
+        <div class="empty-box">
+            <p>Nessun programma disponibile al momento.</p>
+            <p class="muted">Il tuo allenatore non ha ancora pubblicato nessun programma per te.</p>
+        </div>
+    }
+    else
+    {
+        @foreach (var plan in _plans)
+        {
+            var rows = DeserializeRows(plan.PlanJson);
+            var chart = BuildChart(rows);
+
+            <section class="plan-card">
+                <div class="plan-head">
+                    <div>
+                        <h2 class="plan-title">@plan.Title</h2>
+                        <span class="plan-meta">Pubblicato da @plan.Coach.DisplayName il @plan.PublishedAt.ToLocalTime().ToString("dd/MM/yyyy")</span>
+                    </div>
+                    <span class="plan-status @(plan.IsActive ? "active" : "archived")">@(plan.IsActive ? "Attivo" : "Storico")</span>
+                </div>
+
+                @if (rows.Count > 0)
+                {
+                    <div class="chart-panel">
+                        <div class="chart-panel-head">
+                            <h3>Andamento frecce</h3>
+                            <div class="chart-legend">
+                                <span class="legend-item total">Totale</span>
+                                <span class="legend-item force">Forza</span>
+                                <span class="legend-item balance">Equilibrio</span>
+                                <span class="legend-item objective">Obiettivo</span>
+                            </div>
+                        </div>
+
+                        <div class="chart-wrap">
+                            @if (chart.Points.Count > 1)
+                            {
+                                <svg viewBox="0 0 980 360" class="chart-svg" role="img" aria-label="Andamento frecce del programma">
+                                    <rect x="0" y="0" width="980" height="360" fill="transparent"></rect>
+
+                                    @foreach (var phase in chart.Phases)
+                                    {
+                                        <rect x="@TrainingChartBuilder.Svg(phase.StartX)" y="30" width="@TrainingChartBuilder.Svg(phase.Width)" height="270" class="phase-band @phase.CssClass"></rect>
+                                        <svg:text x="@TrainingChartBuilder.Svg(phase.LabelX)" y="46" text-anchor="middle" class="phase-label">@phase.Label</svg:text>
+                                    }
+
+                                    @foreach (var tick in chart.Ticks)
+                                    {
+                                        <line x1="70" y1="@TrainingChartBuilder.Svg(tick.Y)" x2="950" y2="@TrainingChartBuilder.Svg(tick.Y)" class="grid"></line>
+                                        <svg:text x="62" y="@TrainingChartBuilder.Svg(tick.Y)" text-anchor="end" class="tick-label">@tick.Label</svg:text>
+                                    }
+
+                                    <line x1="70" y1="300" x2="950" y2="300" class="axis"></line>
+                                    <line x1="70" y1="30" x2="70" y2="300" class="axis"></line>
+
+                                    @for (var index = 0; index < chart.Points.Count; index++)
+                                    {
+                                        if (ShouldRenderXLabel(chart, index))
+                                        {
+                                            var point = chart.Points[index];
+                                            <line x1="@TrainingChartBuilder.Svg(point.X)" y1="300" x2="@TrainingChartBuilder.Svg(point.X)" y2="306" class="axis"></line>
+                                            <svg:text x="@TrainingChartBuilder.Svg(point.X)" y="320" text-anchor="middle" class="tick-label">@point.Label</svg:text>
+                                        }
+                                    }
+
+                                    <path d="@BuildForceAreaPath(chart)" style="fill: rgba(214, 106, 75, 0.22);"></path>
+                                    <path d="@BuildBalanceAreaPath(chart)" style="fill: rgba(80, 176, 122, 0.2);"></path>
+                                    <path d="@BuildObjectiveAreaPath(chart)" style="fill: rgba(81, 139, 224, 0.18);"></path>
+
+                                    <polyline points="@BuildForceLine(chart)" style="fill:none;stroke:rgb(214, 106, 75);stroke-width:2.2;"></polyline>
+                                    <polyline points="@BuildBalanceLine(chart)" style="fill:none;stroke:rgb(66, 157, 108);stroke-width:2.2;"></polyline>
+                                    <polyline points="@BuildObjectiveLine(chart)" style="fill:none;stroke:rgb(66, 120, 199);stroke-width:2.2;"></polyline>
+                                    <polyline points="@BuildTotalLine(chart)" style="fill:none;stroke:rgb(38, 45, 52);stroke-width:3;"></polyline>
+
+                                    @foreach (var point in chart.Points)
+                                    {
+                                        <circle cx="@TrainingChartBuilder.Svg(point.X)" cy="@TrainingChartBuilder.Svg(point.YTotalLine)" r="3.5" style="fill:#fff;stroke:rgb(38, 45, 52);stroke-width:2;"></circle>
+                                    }
+                                </svg>
+                            }
+                            else
+                            {
+                                <p class="muted">Dati insufficienti per il grafico.</p>
+                            }
+                        </div>
+                    </div>
+
+                    <div class="plan-table-wrap">
+                        <table class="plan-table">
+                            <thead>
+                                <tr>
+                                    <th>Sessione</th>
+                                    <th>Data</th>
+                                    <th>Settimana</th>
+                                    <th>Frecce tot.</th>
+                                    <th>Frecce forza</th>
+                                    <th>Frecce equilibrio</th>
+                                    <th>Frecce obiettivo</th>
+                                    <th>Deload</th>
+                                    <th>Gara</th>
+                                    <th>Note</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var row in rows)
+                                {
+                                    <tr>
+                                        <td>@row.SessionNumber</td>
+                                        <td>@row.SessionDate.ToString("dd/MM")</td>
+                                        <td>@row.WeekNumber</td>
+                                        <td><strong>@row.TotalArrows</strong></td>
+                                        <td>
+                                            <button type="button" class="exercise-trigger" @onclick="() => OpenExerciseDialog(plan.Title, row.SessionNumber, StrengthLabel, row.ForceArrows, row.StrengthExerciseId, row.StrengthExercise)">
+                                                @row.ForceArrows
+                                            </button>
+                                        </td>
+                                        <td>
+                                            <button type="button" class="exercise-trigger" @onclick="() => OpenExerciseDialog(plan.Title, row.SessionNumber, BalanceLabel, row.BalanceArrows, row.BalanceExerciseId, row.BalanceExercise)">
+                                                @row.BalanceArrows
+                                            </button>
+                                        </td>
+                                        <td>
+                                            <button type="button" class="exercise-trigger" @onclick="() => OpenExerciseDialog(plan.Title, row.SessionNumber, ObjectiveLabel, row.ObjectiveArrows, row.ObjectiveExerciseId, row.ObjectiveExercise)">
+                                                @row.ObjectiveArrows
+                                            </button>
+                                        </td>
+                                        <td>@(row.IsDeload ? "Sì" : "")</td>
+                                        <td>@row.CompetitionMarker</td>
+                                        <td class="note-cell">@row.Notes</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </section>
+        }
+    }
+</div>
+
+@if (_exerciseDialog is not null)
+{
+    <div class="exercise-modal-backdrop" @onclick="CloseExerciseDialog">
+        <div class="exercise-modal" @onclick:stopPropagation="true">
+            <div class="exercise-modal-head">
+                <div>
+                    <p class="exercise-modal-kicker">@_exerciseDialog.PlanTitle</p>
+                    <h3>@_exerciseDialog.ExerciseName - Sessione @_exerciseDialog.SessionNumber</h3>
+                    <p class="muted">Area: @_exerciseDialog.AreaLabel</p>
+                </div>
+                <button type="button" class="exercise-modal-close" @onclick="CloseExerciseDialog">Chiudi</button>
+            </div>
+            <p class="exercise-modal-arrows">Frecce assegnate: <strong>@_exerciseDialog.ArrowCount</strong></p>
+            <div class="exercise-modal-body">@_exerciseDialog.Description</div>
+        </div>
+    </div>
+}
+
+<style>
+    .athlete-shell { max-width: 1100px; margin: 0 auto; display: grid; gap: 1.5rem; }
+    .athlete-header h1 { font-size: 1.6rem; font-weight: 800; color: #1a3f3d; margin: 0 0 .25rem; }
+    .empty-box { background: #fff; border-radius: 16px; padding: 2.5rem; text-align: center; box-shadow: 0 2px 12px rgba(0,0,0,.06); }
+    .plan-card { background: #fff; border-radius: 16px; padding: 1.5rem; box-shadow: 0 2px 12px rgba(0,0,0,.06); }
+    .plan-head { margin-bottom: 1rem; display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
+    .plan-title { font-size: 1.15rem; font-weight: 700; color: #1a3f3d; margin: 0 0 .2rem; }
+    .plan-meta { font-size: .82rem; color: #5a7a72; }
+    .plan-status { display: inline-flex; align-items: center; border-radius: 999px; padding: .2rem .6rem; font-size: .74rem; font-weight: 700; white-space: nowrap; }
+    .plan-status.active { background: #e4f7ed; color: #1f6342; }
+    .plan-status.archived { background: #f0f0f0; color: #666; }
+    .chart-panel { display: grid; gap: .75rem; margin-bottom: 1rem; }
+    .chart-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
+    .chart-panel-head h3 { margin: 0; font-size: 1rem; color: #1a3f3d; }
+    .chart-legend { display: flex; flex-wrap: wrap; gap: .45rem; }
+    .legend-item { border-radius: 999px; padding: .25rem .6rem; font-size: .74rem; font-weight: 700; }
+    .legend-item.total { background: rgba(38, 45, 52, .1); color: rgb(38, 45, 52); }
+    .legend-item.force { background: rgba(214, 106, 75, .12); color: rgb(158, 73, 48); }
+    .legend-item.balance { background: rgba(66, 157, 108, .12); color: rgb(49, 118, 81); }
+    .legend-item.objective { background: rgba(66, 120, 199, .12); color: rgb(53, 96, 160); }
+    .chart-wrap { overflow-x: auto; }
+    .chart-svg { width: 100%; min-width: 760px; height: auto; display: block; }
+    .phase-band { opacity: .45; }
+    .phase-band-initial { fill: rgba(207, 177, 140, 0.22); }
+    .phase-band-central { fill: rgba(126, 170, 150, 0.18); }
+    .phase-band-final { fill: rgba(184, 137, 110, 0.16); }
+    .phase-label { font-size: 11px; fill: #6f7a77; }
+    .grid { stroke: rgba(61, 84, 83, .14); stroke-width: 1; }
+    .axis { stroke: rgba(39, 59, 58, .35); stroke-width: 1.2; }
+    .tick-label { font-size: 11px; fill: #5a7a72; }
+    .plan-table-wrap { overflow-x: auto; }
+    .plan-table { width: 100%; border-collapse: collapse; font-size: .82rem; }
+    .plan-table th { background: #f5f9f7; padding: .5rem .65rem; text-align: left; color: #4a6a62; font-size: .75rem; text-transform: uppercase; white-space: nowrap; }
+    .plan-table td { padding: .5rem .65rem; border-bottom: 1px solid #f0f5f3; }
+    .plan-table tr:last-child td { border-bottom: none; }
+    .exercise-trigger { min-width: 3.6rem; border: 1px solid #d0e0dc; background: #f6faf8; color: #1a3f3d; border-radius: 999px; padding: .2rem .55rem; font-weight: 700; cursor: pointer; }
+    .exercise-trigger:hover { background: #ebf5f1; }
+    .note-cell { max-width: 220px; white-space: normal; font-size: .78rem; color: #5a7a72; }
+    .exercise-modal-backdrop { position: fixed; inset: 0; background: rgba(16, 24, 24, .45); display: flex; align-items: center; justify-content: center; padding: 1rem; z-index: 1000; }
+    .exercise-modal { width: min(560px, 100%); background: #fff; border-radius: 18px; box-shadow: 0 18px 60px rgba(0,0,0,.22); padding: 1.15rem; display: grid; gap: .85rem; }
+    .exercise-modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; }
+    .exercise-modal-head h3 { margin: .15rem 0 0; color: #1a3f3d; font-size: 1.05rem; }
+    .exercise-modal-kicker { margin: 0; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: #9b693f; }
+    .exercise-modal-close { border: 1px solid #d0e0dc; background: transparent; border-radius: 999px; padding: .35rem .7rem; cursor: pointer; }
+    .exercise-modal-arrows { margin: 0; color: #345452; }
+    .exercise-modal-body { white-space: pre-wrap; line-height: 1.55; color: #28403d; background: #f7faf9; border-radius: 12px; padding: .9rem; }
+    @@media (max-width: 720px) {
+        .plan-head { flex-direction: column; }
+        .chart-svg { min-width: 680px; }
+    }
+</style>
+
+@code {
+    private const string StrengthLabel = "Forza";
+    private const string BalanceLabel = "Equilibrio";
+    private const string ObjectiveLabel = "Obiettivo";
+
+    private List<PublishedPlan> _plans = [];
+    private Dictionary<int, Exercise> _exerciseLookup = [];
+    private ExerciseDialogState? _exerciseDialog;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var auth = await AuthProvider.GetAuthenticationStateAsync();
+        var userId = auth.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? string.Empty;
+        if (!string.IsNullOrEmpty(userId))
+        {
+            _plans = await PlanService.GetForAthleteAsync(userId);
+
+            var ids = _plans
+                .SelectMany(plan => DeserializeRows(plan.PlanJson))
+                .SelectMany(row => new[] { row.StrengthExerciseId, row.BalanceExerciseId, row.ObjectiveExerciseId })
+                .Where(id => id.HasValue)
+                .Select(id => id!.Value)
+                .Distinct()
+                .ToArray();
+
+            _exerciseLookup = await ExerciseService.GetByIdsAsync(ids);
+        }
+    }
+
+    private static List<TrainingSessionPlanRow> DeserializeRows(string json)
+    {
+        try { return JsonSerializer.Deserialize<List<TrainingSessionPlanRow>>(json) ?? []; }
+        catch { return []; }
+    }
+
+    private static TrainingChartData BuildChart(IReadOnlyList<TrainingSessionPlanRow> rows) =>
+        TrainingChartBuilder.Build(rows);
+
+    private static string BuildForceLine(TrainingChartData chart) =>
+        TrainingChartBuilder.BuildPolyline(chart.Points.Select(point => (point.X, point.YForceLine)));
+
+    private static string BuildBalanceLine(TrainingChartData chart) =>
+        TrainingChartBuilder.BuildPolyline(chart.Points.Select(point => (point.X, point.YBalanceLine)));
+
+    private static string BuildObjectiveLine(TrainingChartData chart) =>
+        TrainingChartBuilder.BuildPolyline(chart.Points.Select(point => (point.X, point.YObjectiveLine)));
+
+    private static string BuildTotalLine(TrainingChartData chart) =>
+        TrainingChartBuilder.BuildPolyline(chart.Points.Select(point => (point.X, point.YTotalLine)));
+
+    private static string BuildForceAreaPath(TrainingChartData chart) =>
+        TrainingChartBuilder.BuildAreaPath(chart.Points, point => point.YForceCum, _ => TrainingChartBuilder.PlotBottom);
+
+    private static string BuildBalanceAreaPath(TrainingChartData chart) =>
+        TrainingChartBuilder.BuildAreaPath(chart.Points, point => point.YBalanceCum, point => point.YForceCum);
+
+    private static string BuildObjectiveAreaPath(TrainingChartData chart) =>
+        TrainingChartBuilder.BuildAreaPath(chart.Points, point => point.YObjectiveCum, point => point.YBalanceCum);
+
+    private static bool ShouldRenderXLabel(TrainingChartData chart, int index)
+    {
+        var step = Math.Max(1, chart.Points.Count / 10);
+        return index == 0 || index == chart.Points.Count - 1 || index % step == 0;
+    }
+
+    private void OpenExerciseDialog(string planTitle, int sessionNumber, string areaLabel, int arrowCount, int? exerciseId, string fallbackDescription)
+    {
+        var description = fallbackDescription;
+        var exerciseName = areaLabel;
+
+        if (exerciseId.HasValue && _exerciseLookup.TryGetValue(exerciseId.Value, out var exercise))
+        {
+            exerciseName = exercise.Title;
+            description = string.IsNullOrWhiteSpace(exercise.ExtendedDescription)
+                ? exercise.Title
+                : exercise.ExtendedDescription;
+        }
+
+        _exerciseDialog = new ExerciseDialogState(
+            planTitle,
+            sessionNumber,
+            areaLabel,
+            exerciseName,
+            arrowCount,
+            string.IsNullOrWhiteSpace(description) ? "Nessun esercizio descritto per questa fase della sessione." : description);
+    }
+
+    private void CloseExerciseDialog()
+    {
+        _exerciseDialog = null;
+    }
+
+    private sealed record ExerciseDialogState(
+        string PlanTitle,
+        int SessionNumber,
+        string AreaLabel,
+        string ExerciseName,
+        int ArrowCount,
+        string Description);
+}

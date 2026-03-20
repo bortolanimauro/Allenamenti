@@ -1,0 +1,905 @@
+﻿@page "/"
+@rendermode InteractiveServer
+@attribute [Authorize(Roles = "Admin,Coach")]
+@implements IDisposable
+@inject IDocumentCatalogService DocumentCatalogService
+@inject ITrainingProgramService TrainingProgramService
+@inject IGeminiGroundedChatService GeminiChatService
+@inject AuthenticationStateProvider AuthProvider
+@inject ICoachSettingsService CoachSettingsService
+@inject IUserManagementService UserMgmt
+@inject IPublishedPlanService PublishService
+@inject ISavedPlanService SavedPlanService
+@inject IProgramExerciseSyncService ProgramExerciseSyncService
+
+<PageTitle>Programma Allenamenti</PageTitle>
+
+<div class="planner-shell">
+    <section class="planner-hero">
+        <p class="eyebrow">Pianificazione</p>
+        <h1>Crea il tuo programma di allenamento</h1>
+        <p>
+            Inserisci i vincoli del ciclo, definisci eventuali gare intermedie e genera un piano sessione-per-sessione
+            con progressione personalizzata di frecce, esercizi e fasi di scarico.
+        </p>
+        <div class="hero-metrics">
+            <span>Fonti tecniche: @documents.Count</span>
+            <span>@(IsAiConfigured ? "AI: operativa" : "AI: non configurata")</span>
+        </div>
+    </section>
+
+    @if (!IsAiConfigured)
+    {
+        <div class="alert alert-error">
+            <strong>AI non configurata.</strong>
+            Imposta la tua chiave API Google nella <a href="/coach">Dashboard allenatore</a>.
+        </div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(infoMessage))
+    {
+        <div class="alert alert-info">@infoMessage</div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="alert alert-error">@errorMessage</div>
+    }
+
+    <section class="planner-card planner-actions-card">
+        <div class="planner-card-header planner-card-header-compact">
+            <div>
+                <p class="section-kicker">Hub Planner</p>
+                <h3>Azioni rapide</h3>
+            </div>
+        </div>
+        <div class="planner-actions-grid">
+            <button type="button" class="planner-action" @onclick="OpenPlannerConfigModal">
+                <span class="planner-action-number">1</span>
+                <span class="planner-action-kicker">Configurazione</span>
+                <strong>Vincoli e prompt</strong>
+                <span>Apri il pannello completo per modificare input, fasi e gare.</span>
+            </button>
+            <button type="button" class="planner-action planner-action-generate" @onclick="GenerateAsync" disabled="@IsGenerateDisabled">
+                <span class="planner-action-number">2</span>
+                <span class="planner-action-kicker planner-action-kicker-generate">Azione immediata</span>
+                <strong>@(isGenerating ? "Elaborazione..." : "Genera piano")</strong>
+                <span>Lancia direttamente la generazione, senza aprire altre finestre.</span>
+            </button>
+            <button type="button" class="planner-action" @onclick="OpenPublishModal" disabled="@(result is null || _coachAthletes.Count == 0)">
+                <span class="planner-action-number">3</span>
+                <span class="planner-action-kicker">Condivisione</span>
+                <strong>Salva o pubblica</strong>
+                <span>Invia il piano all'atleta o salvalo per dopo.</span>
+            </button>
+        </div>
+    </section>
+
+    @if (_showPlannerConfigModal)
+    {
+        <div class="planner-modal-backdrop" @onclick="ClosePlannerConfigModal">
+            <section class="planner-card planner-modal-panel" @onclick:stopPropagation="true">
+        <div class="planner-card-header">
+            <div>
+                <p class="section-kicker">Input Programma</p>
+                <h2>Vincoli di generazione</h2>
+            </div>
+            <div class="planner-modal-actions">
+                <span class="pill">Target frecce: @StartArrows -> @EndArrows</span>
+                <button type="button" class="planner-modal-close" @onclick="ClosePlannerConfigModal">Chiudi</button>
+            </div>
+        </div>
+
+        <div class="planner-grid">
+            <label>
+                Data inizio
+                <InputDate @bind-Value="StartDate" @bind-Value:after="OnConstraintChanged" class="form-control tg-control" />
+            </label>
+            <label>
+                Data fine
+                <InputDate @bind-Value="EndDate" @bind-Value:after="OnConstraintChanged" class="form-control tg-control" />
+            </label>
+            <label>
+                Sessioni a settimana
+                <InputNumber @bind-Value="SessionsPerWeek" @bind-Value:after="OnConstraintChanged" class="form-control tg-control" />
+            </label>
+            <label>
+                Tipo arco
+                <InputSelect @bind-Value="SelectedBowType" @bind-Value:after="OnConstraintChanged" class="form-select tg-control">
+                    <option value="@BowType.Olympic">Olimpico</option>
+                    <option value="@BowType.Compound">Compound</option>
+                </InputSelect>
+            </label>
+            <label>
+                Frecce di partenza
+                <InputNumber @bind-Value="StartArrows" @bind-Value:after="OnConstraintChanged" class="form-control tg-control" />
+            </label>
+            <label>
+                Frecce di arrivo
+                <InputNumber @bind-Value="EndArrows" @bind-Value:after="OnConstraintChanged" class="form-control tg-control" />
+            </label>
+            <label>
+                Mesocicli
+                <InputNumber @bind-Value="MesoCycles" @bind-Value:after="OnConstraintChanged" class="form-control tg-control" />
+            </label>
+            <label>
+                Microcicli per mesociclo
+                <InputNumber @bind-Value="MicroCyclesPerMeso" @bind-Value:after="OnConstraintChanged" class="form-control tg-control" />
+            </label>
+        </div>
+
+        <div class="distribution-box">
+            <div class="planner-card-header planner-card-header-compact">
+                <div>
+                    <p class="section-kicker">Ripartizione Frecce</p>
+                    <h3>Chi decide forza, equilibrio e obiettivo</h3>
+                </div>
+                <span class="pill">@DistributionModeLabel</span>
+            </div>
+
+            <label>
+                Strategia di distribuzione
+                <InputSelect @bind-Value="DistributionMode" @bind-Value:after="OnConstraintChanged" class="form-select tg-control">
+                    <option value="@ArrowDistributionMode.SourceDriven">Lascia decidere al motore di analisi</option>
+                    <option value="@ArrowDistributionMode.FixedPercentages">Imposta percentuali fisse</option>
+                    <option value="@ArrowDistributionMode.PhasePercentages">Imposta percentuali diverse per fase</option>
+                </InputSelect>
+            </label>
+
+            <div class="preset-box">
+                <div>
+                    <p class="section-kicker">Preset Rapidi</p>
+                    <p class="muted">Applicano una matrice percentuale pronta e portano la modalità su percentuali per fase.</p>
+                </div>
+                <div class="preset-actions">
+                    <button type="button" class="btn btn-outline-secondary tg-btn-sm" @onclick="ApplyBalancedPreset">Preset base</button>
+                    <button type="button" class="btn btn-outline-secondary tg-btn-sm" @onclick="ApplyCompetitionPreset">Specifico gara</button>
+                    <button type="button" class="btn btn-outline-secondary tg-btn-sm" @onclick="ApplyTechnicalVolumePreset">Volume tecnico</button>
+                </div>
+            </div>
+
+            @if (DistributionMode == ArrowDistributionMode.SourceDriven)
+            {
+                <p class="muted distribution-note">
+                    Il motore decide la ripartizione leggendo le fonti tecniche. Tu controlli solo il carico complessivo e la struttura del ciclo.
+                </p>
+            }
+            else if (DistributionMode == ArrowDistributionMode.FixedPercentages)
+            {
+                <div class="distribution-single-grid">
+                    <label>
+                        Forza %
+                        <InputNumber @bind-Value="FixedForcePercentage" @bind-Value:after="OnConstraintChanged" class="form-control tg-control" />
+                    </label>
+                    <label>
+                        Equilibrio %
+                        <InputNumber @bind-Value="FixedBalancePercentage" @bind-Value:after="OnConstraintChanged" class="form-control tg-control" />
+                    </label>
+                    <label>
+                        Obiettivo %
+                        <InputNumber @bind-Value="FixedObjectivePercentage" @bind-Value:after="OnConstraintChanged" class="form-control tg-control" />
+                    </label>
+                </div>
+                <p class="distribution-sum @(FixedDistributionTotal == 100 ? "is-valid" : "is-invalid")">
+                    Somma percentuali: @FixedDistributionTotal%
+                </p>
+            }
+            else
+            {
+                @if (UseSliderUI)
+                {
+                    <PhaseDistributionSliders
+                        InitialForce="@InitialPhaseForcePercentage"
+                        InitialBalance="@InitialPhaseBalancePercentage"
+                        CentralForce="@CentralPhaseForcePercentage"
+                        CentralBalance="@CentralPhaseBalancePercentage"
+                        FinalForce="@FinalPhaseForcePercentage"
+                        FinalBalance="@FinalPhaseBalancePercentage"
+                        OnInitialChanged="OnInitialPhaseChanged"
+                        OnCentralChanged="OnCentralPhaseChanged"
+                        OnFinalChanged="OnFinalPhaseChanged" />
+                }
+                else
+                {
+                    <div class="distribution-phases-input">
+                        <div class="distribution-phase-card">
+                            <div class="distribution-phase-head"><h4>Iniziale</h4></div>
+                            <div class="distribution-single-grid">
+                                <label>Forza %<InputNumber @bind-Value="InitialPhaseForcePercentage" @bind-Value:after="OnConstraintChanged" class="form-control tg-control" /></label>
+                                <label>Equilibrio %<InputNumber @bind-Value="InitialPhaseBalancePercentage" @bind-Value:after="OnConstraintChanged" class="form-control tg-control" /></label>
+                                <label>Obiettivo %<InputNumber @bind-Value="InitialPhaseObjectivePercentage" @bind-Value:after="OnConstraintChanged" class="form-control tg-control" /></label>
+                            </div>
+                            <p class="distribution-sum @(InitialPhaseTotal == 100 ? "is-valid" : "is-invalid")">Somma: @InitialPhaseTotal%</p>
+                        </div>
+                        <div class="distribution-phase-card">
+                            <div class="distribution-phase-head"><h4>Centrale</h4></div>
+                            <div class="distribution-single-grid">
+                                <label>Forza %<InputNumber @bind-Value="CentralPhaseForcePercentage" @bind-Value:after="OnConstraintChanged" class="form-control tg-control" /></label>
+                                <label>Equilibrio %<InputNumber @bind-Value="CentralPhaseBalancePercentage" @bind-Value:after="OnConstraintChanged" class="form-control tg-control" /></label>
+                                <label>Obiettivo %<InputNumber @bind-Value="CentralPhaseObjectivePercentage" @bind-Value:after="OnConstraintChanged" class="form-control tg-control" /></label>
+                            </div>
+                            <p class="distribution-sum @(CentralPhaseTotal == 100 ? "is-valid" : "is-invalid")">Somma: @CentralPhaseTotal%</p>
+                        </div>
+                        <div class="distribution-phase-card">
+                            <div class="distribution-phase-head"><h4>Finale</h4></div>
+                            <div class="distribution-single-grid">
+                                <label>Forza %<InputNumber @bind-Value="FinalPhaseForcePercentage" @bind-Value:after="OnConstraintChanged" class="form-control tg-control" /></label>
+                                <label>Equilibrio %<InputNumber @bind-Value="FinalPhaseBalancePercentage" @bind-Value:after="OnConstraintChanged" class="form-control tg-control" /></label>
+                                <label>Obiettivo %<InputNumber @bind-Value="FinalPhaseObjectivePercentage" @bind-Value:after="OnConstraintChanged" class="form-control tg-control" /></label>
+                            </div>
+                            <p class="distribution-sum @(FinalPhaseTotal == 100 ? "is-valid" : "is-invalid")">Somma: @FinalPhaseTotal%</p>
+                        </div>
+                    </div>
+                }
+            }
+
+            @if (!IsDistributionValid && !string.IsNullOrWhiteSpace(DistributionValidationMessage))
+            {
+                <div class="alert alert-error distribution-alert">@DistributionValidationMessage</div>
+            }
+        </div>
+
+        <div class="competition-box">
+            <div class="competition-head">
+                <h3>Date intermedie di gara</h3>
+                <button type="button" class="ghost-button" @onclick="AddCompetitionDate">Aggiungi gara</button>
+            </div>
+
+            @if (CompetitionDates.Count == 0)
+            {
+                <p class="muted">Nessuna gara intermedia impostata.</p>
+            }
+            else
+            {
+                <div class="competition-list">
+                    @foreach (var item in CompetitionDates)
+                    {
+                        <div class="competition-row">
+                            <InputDate @bind-Value="item.Date" @bind-Value:after="OnConstraintChanged" class="form-control tg-control" />
+                            <button type="button" class="btn btn-outline-danger tg-btn-sm" @onclick="() => RemoveCompetitionDate(item)">Rimuovi</button>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+
+        <div class="prompt-box">
+            <div class="prompt-summary" @onclick="() => _promptExpanded = !_promptExpanded">
+                <span class="prompt-summary-arrow @(_promptExpanded ? "open" : "")">▶</span>
+                Prompt di generazione
+                @if (IsPromptCustomized)
+                {
+                    <span class="pill pill-warn">Personalizzato</span>
+                }
+            </div>
+            @if (_promptExpanded)
+            {
+                <textarea class="prompt-input" value="@PromptDraft" @oninput="OnPromptDraftChanged"></textarea>
+                <p class="muted">Puoi modificare manualmente questo prompt. Se non lo tocchi, viene aggiornato automaticamente ad ogni modifica dei vincoli.</p>
+            }
+        </div>
+    </section>
+        </div>
+    }
+
+    @if (result is not null)
+    {
+        <section class="planner-card">
+            <div class="planner-card-header">
+                <div>
+                    <p class="section-kicker">Output</p>
+                    <h2>Piano allenamento</h2>
+                </div>
+                <span class="pill">@result.RequestedAtUtc.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</span>
+            </div>
+
+            <h3>Progressione frecce</h3>
+            <div class="chart-legend">
+                <span class="legend-item total">Totale</span>
+                <span class="legend-item force">Forza</span>
+                <span class="legend-item balance">Equilibrio</span>
+                <span class="legend-item objective">Obiettivo</span>
+                <span class="legend-item phase">Fasi del ciclo</span>
+            </div>
+            <div class="chart-wrap">
+                @if (chartData.Points.Count > 1)
+                {
+                    <svg viewBox="0 0 980 360" class="chart-svg" role="img" aria-label="Andamento frecce">
+                        <rect x="0" y="0" width="980" height="360" fill="transparent"></rect>
+
+                        @foreach (var phase in chartData.Phases)
+                        {
+                            <rect x="@TrainingChartBuilder.Svg(phase.StartX)" y="30" width="@TrainingChartBuilder.Svg(phase.Width)" height="270" class="phase-band @phase.CssClass"></rect>
+                            <svg:text x="@TrainingChartBuilder.Svg(phase.LabelX)" y="46" text-anchor="middle" class="phase-label">@phase.Label</svg:text>
+                        }
+
+                        @foreach (var tick in chartData.Ticks)
+                        {
+                            <line x1="70" y1="@TrainingChartBuilder.Svg(tick.Y)" x2="950" y2="@TrainingChartBuilder.Svg(tick.Y)" class="grid"></line>
+                            <svg:text x="62" y="@TrainingChartBuilder.Svg(tick.Y)" text-anchor="end" class="tick-label">@tick.Label</svg:text>
+                        }
+
+                        <line x1="70" y1="300" x2="950" y2="300" class="axis"></line>
+                        <line x1="70" y1="30" x2="70" y2="300" class="axis"></line>
+
+                        @for (var index = 0; index < chartData.Points.Count; index++)
+                        {
+                            if (ShouldRenderXLabel(index))
+                            {
+                                var point = chartData.Points[index];
+                                <line x1="@TrainingChartBuilder.Svg(point.X)" y1="300" x2="@TrainingChartBuilder.Svg(point.X)" y2="306" class="axis"></line>
+                                <svg:text x="@TrainingChartBuilder.Svg(point.X)" y="320" text-anchor="middle" class="tick-label">@point.Label</svg:text>
+                            }
+                        }
+
+                        <path d="@ForceAreaPath" class="area-force" style="fill: rgba(214, 106, 75, 0.22);"></path>
+                        <path d="@BalanceAreaPath" class="area-balance" style="fill: rgba(80, 176, 122, 0.2);"></path>
+                        <path d="@ObjectiveAreaPath" class="area-objective" style="fill: rgba(81, 139, 224, 0.18);"></path>
+
+                        <polyline points="@ForceLine" class="line-force" style="fill:none;stroke:rgb(214, 106, 75);stroke-width:2.2;"></polyline>
+                        <polyline points="@BalanceLine" class="line-balance" style="fill:none;stroke:rgb(66, 157, 108);stroke-width:2.2;"></polyline>
+                        <polyline points="@ObjectiveLine" class="line-objective" style="fill:none;stroke:rgb(66, 120, 199);stroke-width:2.2;"></polyline>
+                        <polyline points="@TotalLine" class="line-total" style="fill:none;stroke:rgb(38, 45, 52);stroke-width:3;"></polyline>
+
+                        @foreach (var point in chartData.Points)
+                        {
+                            <circle cx="@TrainingChartBuilder.Svg(point.X)" cy="@TrainingChartBuilder.Svg(point.YTotalLine)" r="3.5" class="dot-total" style="fill:#fff;stroke:rgb(38, 45, 52);stroke-width:2;"></circle>
+                        }
+                    </svg>
+                }
+                else
+                {
+                    <p class="muted">Dati insufficienti per il grafico.</p>
+                }
+            </div>
+
+            <h3>Tabella sessioni</h3>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Data</th>
+                            <th>Settimana</th>
+                            <th>Sessione</th>
+                            <th>Frecce Forza</th>
+                            <th>Frecce Equilibrio</th>
+                            <th>Frecce Obiettivo</th>
+                            <th>Frecce Totali</th>
+                            <th>ID Forza</th>
+                            <th>ID Equilibrio</th>
+                            <th>ID Obiettivo</th>
+                            <th>Scarico</th>
+                            <th>Gara</th>
+                            <th>Note</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var row in result.Sessions)
+                        {
+                            <tr class="@(row.IsDeload ? "row-deload" : string.Empty)">
+                                <td>@row.SessionDate.ToString("dd/MM/yyyy")</td>
+                                <td>@row.WeekNumber</td>
+                                <td>@row.SessionNumber</td>
+                                <td>@row.ForceArrows</td>
+                                <td>@row.BalanceArrows</td>
+                                <td>@row.ObjectiveArrows</td>
+                                <td>@row.TotalArrows</td>
+                                <td>@(row.StrengthExerciseId?.ToString() ?? "-")</td>
+                                <td>@(row.BalanceExerciseId?.ToString() ?? "-")</td>
+                                <td>@(row.ObjectiveExerciseId?.ToString() ?? "-")</td>
+                                <td>@(row.IsDeload ? "Si" : "No")</td>
+                                <td>@row.CompetitionMarker</td>
+                                <td>@row.Notes</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <details>
+                <summary>Output grezzo (CSV)</summary>
+                <pre class="raw-csv">@result.RawAnswer</pre>
+            </details>
+
+            @if (_coachAthletes.Count > 0)
+            {
+                <div class="publish-inline-cta">
+                    <p class="muted">Per condividere questo piano usa il pulsante <strong>Salva o pubblica</strong> nel blocco Azioni rapide.</p>
+                    <button type="button" class="btn-publish" @onclick="OpenPublishModal">Apri finestra pubblicazione</button>
+                </div>
+            }
+        </section>
+    }
+</div>
+
+@if (_showPublishModal)
+{
+    <div class="planner-modal-backdrop" @onclick="ClosePublishModal">
+        <section class="planner-card planner-modal-panel planner-modal-compact" @onclick:stopPropagation="true">
+            <div class="planner-card-header planner-card-header-compact">
+                <div>
+                    <p class="section-kicker">Condivisione</p>
+                    <h3>Salva o pubblica il programma</h3>
+                </div>
+                <button type="button" class="planner-modal-close" @onclick="ClosePublishModal">Chiudi</button>
+            </div>
+
+            @if (!string.IsNullOrEmpty(_publishMsg))
+            {
+                <div class="alert @(_publishOk ? "alert-info" : "alert-error")">@_publishMsg</div>
+            }
+
+            <div class="publish-row">
+                <input @bind="_publishTitle" class="publish-input" placeholder="Titolo del programma (es. Ciclo primaverile 2026)" />
+                <select @bind="_publishAthleteId" class="publish-select">
+                    <option value="">-- seleziona atleta --</option>
+                    @foreach (var a in _coachAthletes)
+                    {
+                        <option value="@a.Id">@a.DisplayName</option>
+                    }
+                </select>
+                <button class="btn-publish btn-publish-secondary" @onclick="SavePlanAsync"
+                        disabled="@string.IsNullOrWhiteSpace(_publishTitle)">
+                    Salva
+                </button>
+                <button class="btn-publish" @onclick="PublishPlanAsync"
+                        disabled="@(string.IsNullOrWhiteSpace(_publishAthleteId) || string.IsNullOrWhiteSpace(_publishTitle))">
+                    Pubblica
+                </button>
+            </div>
+
+            <p class="muted publish-help">Salva il programma per assegnarlo in seguito dalla dashboard allenatore, oppure pubblicalo subito a un atleta.</p>
+        </section>
+    </div>
+}
+
+@code {
+    private List<StoredDocument> documents = [];
+    private TrainingPlanResult? result;
+    private TrainingChartData chartData = new([], [], []);
+    private string? errorMessage;
+    private string? infoMessage;
+    private bool isGenerating;
+    private System.Threading.Timer? _promptDebounceTimer;
+
+    private DateOnly StartDate { get; set; } = new(2026, 4, 1);
+    private DateOnly EndDate { get; set; } = new(2026, 8, 30);
+    private int SessionsPerWeek { get; set; } = 3;
+    private BowType SelectedBowType { get; set; } = BowType.Olympic;
+    private int StartArrows { get; set; } = 80;
+    private int EndArrows { get; set; } = 140;
+    private int MesoCycles { get; set; } = 3;
+    private int MicroCyclesPerMeso { get; set; } = 4;
+    // Modalità UI ripartizione fasi: true = slider grafici, false = campi numerici con validazione
+    private bool UseSliderUI { get; } = false;
+
+    private ArrowDistributionMode DistributionMode { get; set; } = ArrowDistributionMode.PhasePercentages;
+    private int FixedForcePercentage { get; set; } = 30;
+    private int FixedBalancePercentage { get; set; } = 30;
+    private int FixedObjectivePercentage { get; set; } = 40;
+    private int InitialPhaseForcePercentage { get; set; } = 40;
+    private int InitialPhaseBalancePercentage { get; set; } = 30;
+    private int InitialPhaseObjectivePercentage { get; set; } = 30;
+    private int CentralPhaseForcePercentage { get; set; } = 30;
+    private int CentralPhaseBalancePercentage { get; set; } = 25;
+    private int CentralPhaseObjectivePercentage { get; set; } = 45;
+    private int FinalPhaseForcePercentage { get; set; } = 15;
+    private int FinalPhaseBalancePercentage { get; set; } = 25;
+    private int FinalPhaseObjectivePercentage { get; set; } = 60;
+    private string PromptDraft { get; set; } = string.Empty;
+    private string SuggestedPrompt { get; set; } = string.Empty;
+    private List<CompetitionDateInput> CompetitionDates { get; } = [];
+
+    private string _currentUserId = "";
+    private string _coachApiKey = "";
+    private List<ApplicationUser> _coachAthletes = [];
+    private string _publishAthleteId = "";
+    private string _publishTitle = "";
+    private string _publishMsg = "";
+    private bool _publishOk;
+    private bool _showPlannerConfigModal;
+    private bool _showPublishModal;
+
+    private bool IsAiConfigured => !string.IsNullOrWhiteSpace(_coachApiKey) || GeminiChatService.IsConfigured;
+    private bool IsGenerateDisabled => isGenerating || !IsAiConfigured || documents.Count == 0 || !IsDistributionValid;
+    private bool IsPromptCustomized => NormalizePrompt(PromptDraft) != NormalizePrompt(SuggestedPrompt);
+    private bool _promptExpanded = false;
+    private string ForceLine => TrainingChartBuilder.BuildPolyline(chartData.Points.Select(point => (point.X, point.YForceLine)));
+    private string BalanceLine => TrainingChartBuilder.BuildPolyline(chartData.Points.Select(point => (point.X, point.YBalanceLine)));
+    private string ObjectiveLine => TrainingChartBuilder.BuildPolyline(chartData.Points.Select(point => (point.X, point.YObjectiveLine)));
+    private string TotalLine => TrainingChartBuilder.BuildPolyline(chartData.Points.Select(point => (point.X, point.YTotalLine)));
+    private string ForceAreaPath => TrainingChartBuilder.BuildAreaPath(chartData.Points, point => point.YForceCum, _ => TrainingChartBuilder.PlotBottom);
+    private string BalanceAreaPath => TrainingChartBuilder.BuildAreaPath(chartData.Points, point => point.YBalanceCum, point => point.YForceCum);
+    private string ObjectiveAreaPath => TrainingChartBuilder.BuildAreaPath(chartData.Points, point => point.YObjectiveCum, point => point.YBalanceCum);
+    private int XAxisLabelStep => Math.Max(1, chartData.Points.Count / 10);
+    private int FixedDistributionTotal => FixedForcePercentage + FixedBalancePercentage + FixedObjectivePercentage;
+    private int InitialPhaseTotal => InitialPhaseForcePercentage + InitialPhaseBalancePercentage + InitialPhaseObjectivePercentage;
+    private int CentralPhaseTotal => CentralPhaseForcePercentage + CentralPhaseBalancePercentage + CentralPhaseObjectivePercentage;
+    private int FinalPhaseTotal => FinalPhaseForcePercentage + FinalPhaseBalancePercentage + FinalPhaseObjectivePercentage;
+    private bool IsDistributionValid => DistributionMode switch
+    {
+        ArrowDistributionMode.SourceDriven => true,
+        ArrowDistributionMode.FixedPercentages => IsPercentageSetValid(FixedForcePercentage, FixedBalancePercentage, FixedObjectivePercentage),
+        ArrowDistributionMode.PhasePercentages =>
+            IsPercentageSetValid(InitialPhaseForcePercentage, InitialPhaseBalancePercentage, InitialPhaseObjectivePercentage)
+            && IsPercentageSetValid(CentralPhaseForcePercentage, CentralPhaseBalancePercentage, CentralPhaseObjectivePercentage)
+            && IsPercentageSetValid(FinalPhaseForcePercentage, FinalPhaseBalancePercentage, FinalPhaseObjectivePercentage),
+        _ => false
+    };
+    private string? DistributionValidationMessage => DistributionMode switch
+    {
+        ArrowDistributionMode.SourceDriven => null,
+        ArrowDistributionMode.FixedPercentages when !ArePercentagesInRange(FixedForcePercentage, FixedBalancePercentage, FixedObjectivePercentage)
+            => "La ripartizione fissa accetta solo valori tra 0 e 100.",
+        ArrowDistributionMode.FixedPercentages when FixedDistributionTotal != 100
+            => $"La ripartizione fissa deve sommare a 100. Valore attuale: {FixedDistributionTotal}%.",
+        ArrowDistributionMode.PhasePercentages when !ArePercentagesInRange(InitialPhaseForcePercentage, InitialPhaseBalancePercentage, InitialPhaseObjectivePercentage)
+            => "La fase iniziale contiene valori fuori dal range 0-100.",
+        ArrowDistributionMode.PhasePercentages when !ArePercentagesInRange(CentralPhaseForcePercentage, CentralPhaseBalancePercentage, CentralPhaseObjectivePercentage)
+            => "La fase centrale contiene valori fuori dal range 0-100.",
+        ArrowDistributionMode.PhasePercentages when !ArePercentagesInRange(FinalPhaseForcePercentage, FinalPhaseBalancePercentage, FinalPhaseObjectivePercentage)
+            => "La fase finale contiene valori fuori dal range 0-100.",
+        ArrowDistributionMode.PhasePercentages when InitialPhaseTotal != 100
+            => $"La fase iniziale deve sommare a 100. Valore attuale: {InitialPhaseTotal}%.",
+        ArrowDistributionMode.PhasePercentages when CentralPhaseTotal != 100
+            => $"La fase centrale deve sommare a 100. Valore attuale: {CentralPhaseTotal}%.",
+        ArrowDistributionMode.PhasePercentages when FinalPhaseTotal != 100
+            => $"La fase finale deve sommare a 100. Valore attuale: {FinalPhaseTotal}%.",
+        _ => null
+    };
+    private string DistributionModeLabel => DistributionMode switch
+    {
+        ArrowDistributionMode.SourceDriven => "Motore decide",
+        ArrowDistributionMode.FixedPercentages => "Percentuali fisse",
+        ArrowDistributionMode.PhasePercentages => "Percentuali per fase",
+        _ => "Strategia personalizzata"
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var auth = await AuthProvider.GetAuthenticationStateAsync();
+            _currentUserId = auth.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value ?? "";
+            if (!string.IsNullOrEmpty(_currentUserId))
+            {
+                _coachApiKey = await CoachSettingsService.GetApiKeyAsync(_currentUserId) ?? "";
+                _coachAthletes = await UserMgmt.GetAthletesForCoachAsync(_currentUserId);
+            }
+
+            await DocumentCatalogService.SeedFromSourceFolderAsync();
+            await LoadDocumentsAsync();
+            await DoRefreshPromptAsync();
+
+            infoMessage = documents.Count == 0
+                ? "Nessuna fonte tecnica trovata. Aggiungine dal menu Impostazioni."
+                : $"{documents.Count} fonti tecniche caricate e pronte all'uso.";
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"Errore durante il caricamento dei documenti: {ex.Message}";
+        }
+    }
+
+    private async Task LoadDocumentsAsync()
+    {
+        documents = (await DocumentCatalogService.ListAsync()).ToList();
+    }
+
+    private async Task GenerateAsync()
+    {
+        if (IsGenerateDisabled)
+        {
+            return;
+        }
+
+        errorMessage = null;
+        result = null;
+        chartData = new TrainingChartData([], [], []);
+        isGenerating = true;
+
+        try
+        {
+            var request = BuildRequest();
+            if (IsPromptCustomized && !string.IsNullOrWhiteSpace(PromptDraft))
+            {
+                request.PromptOverride = PromptDraft.Trim();
+            }
+
+            using var timeoutCts = new CancellationTokenSource(TimeSpan.FromMinutes(4));
+            result = await TrainingProgramService.GenerateAsync(request, _coachApiKey, timeoutCts.Token);
+
+            var linkedRows = await ProgramExerciseSyncService.LinkRowsAsync(result.Sessions, timeoutCts.Token);
+            result.Sessions = linkedRows;
+
+            chartData = TrainingChartBuilder.Build(result.Sessions);
+            _showPlannerConfigModal = false;
+        }
+        catch (OperationCanceledException)
+        {
+            errorMessage = "La richiesta ha superato il tempo limite (4 minuti). Riprova con meno vincoli o meno fonti.";
+        }
+        catch (Exception ex)
+        {
+            errorMessage = ex.Message;
+        }
+        finally
+        {
+            isGenerating = false;
+        }
+    }
+
+    // Schedula aggiornamento prompt con debounce 800ms per evitare troppe chiamate
+    private void SchedulePromptRefresh()
+    {
+        _promptDebounceTimer?.Dispose();
+        _promptDebounceTimer = new System.Threading.Timer(
+            _ => InvokeAsync(async () =>
+            {
+                await DoRefreshPromptAsync();
+                StateHasChanged();
+            }),
+            null,
+            dueTime: TimeSpan.FromMilliseconds(800),
+            period: Timeout.InfiniteTimeSpan);
+    }
+
+    private async Task DoRefreshPromptAsync()
+    {
+        try
+        {
+            SuggestedPrompt = await TrainingProgramService.BuildPromptPreviewAsync(BuildRequest());
+            PromptDraft = SuggestedPrompt;
+        }
+        catch
+        {
+            // Silenzioso: il prompt rimane il precedente
+        }
+    }
+
+    // Callback slider per le 3 fasi
+    private void OnInitialPhaseChanged((int F, int E, int O) t)
+    {
+        InitialPhaseForcePercentage   = t.F;
+        InitialPhaseBalancePercentage = t.E;
+        InitialPhaseObjectivePercentage = t.O;
+        SchedulePromptRefresh();
+    }
+
+    private void OnCentralPhaseChanged((int F, int E, int O) t)
+    {
+        CentralPhaseForcePercentage   = t.F;
+        CentralPhaseBalancePercentage = t.E;
+        CentralPhaseObjectivePercentage = t.O;
+        SchedulePromptRefresh();
+    }
+
+    private void OnFinalPhaseChanged((int F, int E, int O) t)
+    {
+        FinalPhaseForcePercentage   = t.F;
+        FinalPhaseBalancePercentage = t.E;
+        FinalPhaseObjectivePercentage = t.O;
+        SchedulePromptRefresh();
+    }
+
+    private TrainingProgramRequest BuildRequest()
+    {
+        return new TrainingProgramRequest
+        {
+            BowType = SelectedBowType,
+            StartDate = StartDate,
+            EndDate = EndDate,
+            SessionsPerWeek = SessionsPerWeek,
+            StartArrows = StartArrows,
+            EndArrows = EndArrows,
+            MesoCycles = MesoCycles,
+            MicroCyclesPerMeso = MicroCyclesPerMeso,
+            DistributionMode = DistributionMode,
+            FixedForcePercentage = FixedForcePercentage,
+            FixedBalancePercentage = FixedBalancePercentage,
+            FixedObjectivePercentage = FixedObjectivePercentage,
+            InitialPhaseForcePercentage = InitialPhaseForcePercentage,
+            InitialPhaseBalancePercentage = InitialPhaseBalancePercentage,
+            InitialPhaseObjectivePercentage = InitialPhaseObjectivePercentage,
+            CentralPhaseForcePercentage = CentralPhaseForcePercentage,
+            CentralPhaseBalancePercentage = CentralPhaseBalancePercentage,
+            CentralPhaseObjectivePercentage = CentralPhaseObjectivePercentage,
+            FinalPhaseForcePercentage = FinalPhaseForcePercentage,
+            FinalPhaseBalancePercentage = FinalPhaseBalancePercentage,
+            FinalPhaseObjectivePercentage = FinalPhaseObjectivePercentage,
+            CompetitionDates = CompetitionDates
+                .Select(item => item.Date)
+                .Where(date => date > StartDate && date < EndDate)
+                .Distinct()
+                .OrderBy(date => date)
+                .ToArray()
+        };
+    }
+
+    private void AddCompetitionDate()
+    {
+        CompetitionDates.Add(new CompetitionDateInput
+        {
+            Date = EndDate.AddDays(-14)
+        });
+
+        SchedulePromptRefresh();
+    }
+
+    private void RemoveCompetitionDate(CompetitionDateInput item)
+    {
+        if (!CompetitionDates.Remove(item))
+        {
+            return;
+        }
+
+        SchedulePromptRefresh();
+    }
+
+    private void OnConstraintChanged()
+    {
+        SchedulePromptRefresh();
+    }
+
+    private void OnPromptDraftChanged(ChangeEventArgs args)
+    {
+        PromptDraft = args.Value?.ToString() ?? string.Empty;
+    }
+
+    private void OpenPlannerConfigModal() => _showPlannerConfigModal = true;
+
+    private void ClosePlannerConfigModal() => _showPlannerConfigModal = false;
+
+    private void OpenPublishModal()
+    {
+        if (result is null || _coachAthletes.Count == 0)
+        {
+            return;
+        }
+
+        _showPublishModal = true;
+    }
+
+    private void ClosePublishModal() => _showPublishModal = false;
+
+    private void ApplyBalancedPreset()
+    {
+        DistributionMode = ArrowDistributionMode.PhasePercentages;
+
+        InitialPhaseForcePercentage = 40;
+        InitialPhaseBalancePercentage = 30;
+        InitialPhaseObjectivePercentage = 30;
+
+        CentralPhaseForcePercentage = 30;
+        CentralPhaseBalancePercentage = 25;
+        CentralPhaseObjectivePercentage = 45;
+
+        FinalPhaseForcePercentage = 15;
+        FinalPhaseBalancePercentage = 25;
+        FinalPhaseObjectivePercentage = 60;
+        SchedulePromptRefresh();
+    }
+
+    private void ApplyCompetitionPreset()
+    {
+        DistributionMode = ArrowDistributionMode.PhasePercentages;
+
+        InitialPhaseForcePercentage = 30;
+        InitialPhaseBalancePercentage = 25;
+        InitialPhaseObjectivePercentage = 45;
+
+        CentralPhaseForcePercentage = 20;
+        CentralPhaseBalancePercentage = 25;
+        CentralPhaseObjectivePercentage = 55;
+
+        FinalPhaseForcePercentage = 10;
+        FinalPhaseBalancePercentage = 20;
+        FinalPhaseObjectivePercentage = 70;
+        SchedulePromptRefresh();
+    }
+
+    private void ApplyTechnicalVolumePreset()
+    {
+        DistributionMode = ArrowDistributionMode.PhasePercentages;
+
+        InitialPhaseForcePercentage = 35;
+        InitialPhaseBalancePercentage = 40;
+        InitialPhaseObjectivePercentage = 25;
+
+        CentralPhaseForcePercentage = 25;
+        CentralPhaseBalancePercentage = 35;
+        CentralPhaseObjectivePercentage = 40;
+
+        FinalPhaseForcePercentage = 10;
+        FinalPhaseBalancePercentage = 25;
+        FinalPhaseObjectivePercentage = 65;
+        SchedulePromptRefresh();
+    }
+
+    private static bool IsPercentageSetValid(int force, int balance, int objective)
+    {
+        return ArePercentagesInRange(force, balance, objective) && force + balance + objective == 100;
+    }
+
+    private static bool ArePercentagesInRange(int force, int balance, int objective)
+    {
+        return IsPercentageInRange(force) && IsPercentageInRange(balance) && IsPercentageInRange(objective);
+    }
+
+    private static bool IsPercentageInRange(int value)
+    {
+        return value is >= 0 and <= 100;
+    }
+
+    private bool ShouldRenderXLabel(int index)
+    {
+        return index == 0 || index == chartData.Points.Count - 1 || index % XAxisLabelStep == 0;
+    }
+
+    private static string NormalizePrompt(string? value)
+    {
+        return (value ?? string.Empty)
+            .Replace("\r\n", "\n", StringComparison.Ordinal)
+            .Trim();
+    }
+
+    private async Task PublishPlanAsync()
+    {
+        if (result is null || string.IsNullOrWhiteSpace(_publishAthleteId) || string.IsNullOrWhiteSpace(_publishTitle))
+            return;
+        try
+        {
+            var linkedRows = await ProgramExerciseSyncService.LinkRowsAsync(result.Sessions);
+            result.Sessions = linkedRows;
+            chartData = TrainingChartBuilder.Build(linkedRows);
+
+            var planJson = System.Text.Json.JsonSerializer.Serialize(linkedRows);
+            await PublishService.PublishAsync(_currentUserId, _publishAthleteId, _publishTitle.Trim(), planJson);
+            _publishMsg = "Programma pubblicato con successo!";
+            _publishOk = true;
+            _publishTitle = "";
+            _publishAthleteId = "";
+            _showPublishModal = false;
+        }
+        catch (Exception ex)
+        {
+            _publishMsg = $"Errore durante la pubblicazione: {ex.Message}";
+            _publishOk = false;
+        }
+    }
+
+    private async Task SavePlanAsync()
+    {
+        if (result is null || string.IsNullOrWhiteSpace(_publishTitle))
+            return;
+
+        try
+        {
+            var linkedRows = await ProgramExerciseSyncService.LinkRowsAsync(result.Sessions);
+            result.Sessions = linkedRows;
+            chartData = TrainingChartBuilder.Build(linkedRows);
+
+            var planJson = System.Text.Json.JsonSerializer.Serialize(linkedRows);
+            await SavedPlanService.SaveAsync(_currentUserId, _publishTitle.Trim(), planJson);
+            _publishMsg = "Programma salvato. Puoi assegnarlo successivamente dalla dashboard allenatore.";
+            _publishOk = true;
+            _publishTitle = "";
+            _showPublishModal = false;
+        }
+        catch (Exception ex)
+        {
+            _publishMsg = $"Errore durante il salvataggio: {ex.Message}";
+            _publishOk = false;
+        }
+    }
+
+    private sealed class CompetitionDateInput
+    {
+        public DateOnly Date { get; set; }
+    }
+
+    public void Dispose()
+    {
+        _promptDebounceTimer?.Dispose();
+    }
+}

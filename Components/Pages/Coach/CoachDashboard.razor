@@ -1,0 +1,1611 @@
+@page "/coach"
+@rendermode InteractiveServer
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Admin,Coach")]
+@using System.Security.Claims
+@using System.Text.Json
+@using TestGemini.Data
+@using TestGemini.Models
+@using TestGemini.Services
+@inject IUserManagementService UserMgmt
+@inject ICoachSettingsService CoachSettings
+@inject IPublishedPlanService PlanService
+@inject ISavedPlanService SavedPlanService
+@inject IExerciseService ExerciseService
+@inject IProgramExerciseSyncService ProgramExerciseSyncService
+@inject AuthenticationStateProvider AuthProvider
+
+<PageTitle>Dashboard Allenatore</PageTitle>
+
+<div class="coach-shell">
+    <div class="coach-header">
+        <div>
+            <h1>Dashboard Allenatore</h1>
+            <p class="muted">Gestisci i tuoi atleti, i programmi salvati e quelli pubblicati.</p>
+        </div>
+        <div class="coach-header-actions">
+            <span class="api-key-status api-key-status-header @(_hasApiKey ? "configured" : "missing")">
+                @(_hasApiKey ? "Chiave configurata" : "Chiave non configurata")
+            </span>
+            <button class="btn-save" @onclick="OpenApiKeyModal">@(_hasApiKey ? "Chiave API" : "Inserisci chiave")</button>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(_msg))
+    {
+        <div class="alert @(_ok ? "info" : "error")">@_msg</div>
+    }
+
+    <section class="coach-card dashboard-actions-card">
+        <h2>Azioni dashboard</h2>
+        <p class="muted">Apri i moduli dedicati quando ti servono, senza tenere tutte le griglie visibili nella pagina principale.</p>
+
+        <div class="dashboard-actions">
+            <button type="button" class="dashboard-action" @onclick="OpenAthletesModal">
+                <span class="dashboard-action-icon" aria-hidden="true">&#128101;</span>
+                <span class="dashboard-action-count">@_myAthletes.Count</span>
+                <span class="dashboard-action-title">I tuoi atleti</span>
+                <span class="dashboard-action-text">Aggiungi, rimuovi e consulta gli atleti assegnati.</span>
+            </button>
+
+            <button type="button" class="dashboard-action" @onclick="OpenSavedPlansModal">
+                <span class="dashboard-action-icon" aria-hidden="true">&#128194;</span>
+                <span class="dashboard-action-count">@_savedPlans.Count</span>
+                <span class="dashboard-action-title">Programmi salvati</span>
+                <span class="dashboard-action-text">Assegna o elimina i programmi tenuti in bozza.</span>
+            </button>
+
+            <button type="button" class="dashboard-action" @onclick="OpenPublishedPlansModal">
+                <span class="dashboard-action-icon" aria-hidden="true">&#128214;</span>
+                <span class="dashboard-action-count">@_publishedPlans.Count</span>
+                <span class="dashboard-action-title">Programmi pubblicati</span>
+                <span class="dashboard-action-text">Apri lo storico pubblicato e consulta ogni piano completo.</span>
+            </button>
+        </div>
+    </section>
+</div>
+
+@if (_showApiKeyModal)
+{
+    <div class="coach-modal-backdrop" @onclick="CloseApiKeyModal">
+        <div class="coach-modal" @onclick:stopPropagation="true">
+            <div class="coach-modal-head">
+                <div>
+                    <p class="modal-kicker">Gemini</p>
+                    <h3>Gestisci chiave API</h3>
+                </div>
+                <button type="button" class="modal-close" @onclick="CloseApiKeyModal">Chiudi</button>
+            </div>
+            <p class="muted">Inserisci o aggiorna la chiave usata per generare i programmi. Non viene mostrata pubblicamente.</p>
+            <input type="password" @bind="_apiKeyDraft" class="key-input" placeholder="AIza..." />
+            <div class="modal-actions">
+                <button class="btn-save" @onclick="SaveApiKeyAsync">Salva chiave</button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (_showAthletesModal)
+{
+    <div class="coach-modal-backdrop" @onclick="CloseAthletesModal">
+        <div class="coach-modal coach-modal-wide" @onclick:stopPropagation="true">
+            <div class="coach-modal-head">
+                <div>
+                    <p class="modal-kicker">Atleti</p>
+                    <h3>I tuoi atleti</h3>
+                </div>
+                <button type="button" class="modal-close" @onclick="CloseAthletesModal">Chiudi</button>
+            </div>
+
+            <div class="athlete-add">
+                <select @bind="_selectedAthleteToAdd" class="athlete-select">
+                    <option value="">-- seleziona atleta da aggiungere --</option>
+                    @foreach (var athlete in _availableAthletes)
+                    {
+                        <option value="@athlete.Id">@athlete.DisplayName (@athlete.Email)</option>
+                    }
+                </select>
+                <button class="btn-add" @onclick="AddAthleteAsync" disabled="@string.IsNullOrEmpty(_selectedAthleteToAdd)">Aggiungi</button>
+            </div>
+
+            @if (_myAthletes.Count == 0)
+            {
+                <p class="muted">Nessun atleta assegnato.</p>
+            }
+            else
+            {
+                <div class="athlete-list">
+                    @foreach (var athlete in _myAthletes)
+                    {
+                        <div class="athlete-row">
+                            <div class="athlete-info">
+                                <strong>@athlete.DisplayName</strong>
+                                <span class="muted">@athlete.Email</span>
+                            </div>
+                            <button class="btn-remove" @onclick="() => RemoveAthleteAsync(athlete)">Rimuovi</button>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@if (_showSavedPlansModal)
+{
+    <div class="coach-modal-backdrop" @onclick="CloseSavedPlansModal">
+        <div class="coach-modal coach-modal-wide" @onclick:stopPropagation="true">
+            <div class="coach-modal-head">
+                <div>
+                    <p class="modal-kicker">Salvati</p>
+                    <h3>Programmi salvati</h3>
+                </div>
+                <button type="button" class="modal-close" @onclick="CloseSavedPlansModal">Chiudi</button>
+            </div>
+
+            <p class="muted">I programmi salvati possono essere assegnati più tardi a uno dei tuoi atleti.</p>
+            @if (_savedPlans.Count == 0)
+            {
+                <p class="muted">Nessun programma salvato.</p>
+            }
+            else
+            {
+                <div class="plans-table-wrap">
+                    <table class="plans-table">
+                        <thead>
+                            <tr><th>Titolo</th><th>Creato</th><th>Atleta</th><th></th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var plan in _savedPlans)
+                            {
+                                <tr>
+                                    <td>@plan.Title</td>
+                                    <td>@plan.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</td>
+                                    <td>
+                                        <select class="athlete-select" @bind="_savedPlanAssignments[plan.Id]">
+                                            <option value="">-- seleziona atleta --</option>
+                                            @foreach (var athlete in _myAthletes)
+                                            {
+                                                <option value="@athlete.Id">@athlete.DisplayName</option>
+                                            }
+                                        </select>
+                                    </td>
+                                    <td class="plan-actions-cell">
+                                        <button class="btn-open" @onclick="() => OpenSavedPlanEditModalAsync(plan)">Modifica</button>
+                                        <button class="btn-add" @onclick="() => AssignSavedPlanAsync(plan)" disabled="@string.IsNullOrWhiteSpace(GetSelectedAthleteForSavedPlan(plan.Id))">Assegna</button>
+                                        <button class="btn-remove" @onclick="() => DeleteSavedPlanAsync(plan.Id)">Elimina</button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@if (_showPublishedPlansModal)
+{
+    <div class="coach-modal-backdrop" @onclick="ClosePublishedPlansModal">
+        <div class="coach-modal coach-modal-wide" @onclick:stopPropagation="true">
+            <div class="coach-modal-head">
+                <div>
+                    <p class="modal-kicker">Pubblicati</p>
+                    <h3>Programmi pubblicati</h3>
+                </div>
+                <button type="button" class="modal-close" @onclick="ClosePublishedPlansModal">Chiudi</button>
+            </div>
+
+            @if (_publishedPlans.Count == 0)
+            {
+                <p class="muted">Nessun programma pubblicato.</p>
+            }
+            else
+            {
+                <div class="plans-table-wrap">
+                    <table class="plans-table">
+                        <thead>
+                            <tr><th>Titolo</th><th>Atleta</th><th>Pubblicato</th><th>Stato</th><th></th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var plan in _publishedPlans)
+                            {
+                                <tr>
+                                    <td>@plan.Title</td>
+                                    <td>@plan.Athlete.DisplayName</td>
+                                    <td>@plan.PublishedAt.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                                    <td><span class="status-pill @(plan.IsActive ? "enabled" : "disabled")">@(plan.IsActive ? "Attivo" : "Archiviato")</span></td>
+                                    <td class="plan-actions-cell">
+                                        <button class="btn-open" @onclick="() => OpenPublishedPlanPreviewAsync(plan)">Apri</button>
+                                        @if (plan.IsActive)
+                                        {
+                                            <button class="btn-open" @onclick="() => OpenPublishedPlanEditModalAsync(plan)">Modifica</button>
+                                            <button class="btn-remove" @onclick="() => DeactivatePlanAsync(plan.Id)">Archivia</button>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@if (_publishedPreview is not null)
+{
+    var previewRows = _publishedPreviewRows;
+    var previewChart = _publishedPreviewChart;
+
+    <div class="coach-modal-backdrop" @onclick="ClosePublishedPlanPreview">
+        <div class="coach-modal coach-modal-wide" @onclick:stopPropagation="true">
+            <div class="coach-modal-head">
+                <div>
+                    <p class="modal-kicker">Programma pubblicato</p>
+                    <h3>@_publishedPreview.Title</h3>
+                    <p class="muted">@_publishedPreview.Athlete.DisplayName · @_publishedPreview.PublishedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</p>
+                </div>
+                <div class="plan-actions-cell">
+                    @if (_publishedPreview.IsActive)
+                    {
+                        <button type="button" class="btn-open" @onclick="() => OpenPublishedPlanEditModalAsync(_publishedPreview)">Modifica</button>
+                    }
+                    <button type="button" class="modal-close" @onclick="ClosePublishedPlanPreview">Chiudi</button>
+                </div>
+            </div>
+
+            @if (previewRows.Count > 0)
+            {
+                <div class="chart-panel">
+                    <div class="chart-panel-head">
+                        <h3>Andamento frecce</h3>
+                        <div class="chart-legend">
+                            <span class="legend-item total">Totale</span>
+                            <span class="legend-item force">Forza</span>
+                            <span class="legend-item balance">Equilibrio</span>
+                            <span class="legend-item objective">Obiettivo</span>
+                        </div>
+                    </div>
+
+                    <div class="chart-wrap">
+                        @if (previewChart.Points.Count > 1)
+                        {
+                            <svg viewBox="0 0 980 360" class="chart-svg" role="img" aria-label="Andamento frecce del programma pubblicato">
+                                <rect x="0" y="0" width="980" height="360" fill="transparent"></rect>
+
+                                @foreach (var phase in previewChart.Phases)
+                                {
+                                    <rect x="@TrainingChartBuilder.Svg(phase.StartX)" y="30" width="@TrainingChartBuilder.Svg(phase.Width)" height="270" class="phase-band @phase.CssClass"></rect>
+                                    <svg:text x="@TrainingChartBuilder.Svg(phase.LabelX)" y="46" text-anchor="middle" class="phase-label">@phase.Label</svg:text>
+                                }
+
+                                @foreach (var tick in previewChart.Ticks)
+                                {
+                                    <line x1="70" y1="@TrainingChartBuilder.Svg(tick.Y)" x2="950" y2="@TrainingChartBuilder.Svg(tick.Y)" class="grid"></line>
+                                    <svg:text x="62" y="@TrainingChartBuilder.Svg(tick.Y)" text-anchor="end" class="tick-label">@tick.Label</svg:text>
+                                }
+
+                                <line x1="70" y1="300" x2="950" y2="300" class="axis"></line>
+                                <line x1="70" y1="30" x2="70" y2="300" class="axis"></line>
+
+                                @for (var index = 0; index < previewChart.Points.Count; index++)
+                                {
+                                    if (ShouldRenderXLabel(previewChart, index))
+                                    {
+                                        var point = previewChart.Points[index];
+                                        <line x1="@TrainingChartBuilder.Svg(point.X)" y1="300" x2="@TrainingChartBuilder.Svg(point.X)" y2="306" class="axis"></line>
+                                        <svg:text x="@TrainingChartBuilder.Svg(point.X)" y="320" text-anchor="middle" class="tick-label">@point.Label</svg:text>
+                                    }
+                                }
+
+                                <path d="@BuildForceAreaPath(previewChart)" style="fill: rgba(214, 106, 75, 0.22);"></path>
+                                <path d="@BuildBalanceAreaPath(previewChart)" style="fill: rgba(80, 176, 122, 0.2);"></path>
+                                <path d="@BuildObjectiveAreaPath(previewChart)" style="fill: rgba(81, 139, 224, 0.18);"></path>
+
+                                <polyline points="@BuildForceLine(previewChart)" style="fill:none;stroke:rgb(214, 106, 75);stroke-width:2.2;"></polyline>
+                                <polyline points="@BuildBalanceLine(previewChart)" style="fill:none;stroke:rgb(66, 157, 108);stroke-width:2.2;"></polyline>
+                                <polyline points="@BuildObjectiveLine(previewChart)" style="fill:none;stroke:rgb(66, 120, 199);stroke-width:2.2;"></polyline>
+                                <polyline points="@BuildTotalLine(previewChart)" style="fill:none;stroke:rgb(38, 45, 52);stroke-width:3;"></polyline>
+                            </svg>
+                        }
+
+                        <div class="plans-table-wrap">
+                            <table class="plans-table preview-table">
+                                <thead>
+                                    <tr><th>Data</th><th>Sessione</th><th>Tot.</th><th>Forza</th><th>Equilibrio</th><th>Obiettivo</th><th>Esercizio forza</th><th>Esercizio equilibrio</th><th>Esercizio obiettivo</th><th>Note</th></tr>
+                                </thead>
+                                <tbody>
+                                    @foreach (var row in previewRows)
+                                    {
+                                        <tr>
+                                            <td>@row.SessionDate.ToString("dd/MM")</td>
+                                            <td>@row.SessionNumber</td>
+                                            <td>@row.TotalArrows</td>
+                                            <td>@row.ForceArrows</td>
+                                            <td>@row.BalanceArrows</td>
+                                            <td>@row.ObjectiveArrows</td>
+                                            <td>@ResolveExerciseTitle(row.StrengthExerciseId, row.StrengthExercise, _publishedPreviewExercises)</td>
+                                            <td>@ResolveExerciseTitle(row.BalanceExerciseId, row.BalanceExercise, _publishedPreviewExercises)</td>
+                                            <td>@ResolveExerciseTitle(row.ObjectiveExerciseId, row.ObjectiveExercise, _publishedPreviewExercises)</td>
+                                            <td>@row.Notes</td>
+                                        </tr>
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            }
+        </div>
+    </div>
+}
+
+@if (_savedPlanEditModal is not null)
+{
+    var editRows = _savedPlanEditRows;
+    var editChart = _savedPlanEditChart;
+
+    <div class="coach-modal-backdrop" @onclick="CloseSavedPlanEditModal">
+        <div class="coach-modal coach-modal-wide" @onclick:stopPropagation="true">
+            <div class="coach-modal-head">
+                <div>
+                    <p class="modal-kicker">Modifica programma</p>
+                    <h3>@_savedPlanEditModal.Title</h3>
+                    <p class="muted">@_savedPlanEditModal.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</p>
+                </div>
+                <button type="button" class="modal-close" @onclick="CloseSavedPlanEditModal">Chiudi</button>
+            </div>
+
+            @if (editRows.Count > 0)
+            {
+                <div class="edit-modal-chart-fixed">
+                    <div class="chart-panel-head">
+                        <h3>Andamento frecce</h3>
+                        <div class="chart-legend">
+                            <span class="legend-item total">Totale</span>
+                            <span class="legend-item force">Forza</span>
+                            <span class="legend-item balance">Equilibrio</span>
+                            <span class="legend-item objective">Obiettivo</span>
+                        </div>
+                    </div>
+
+                    <div class="chart-wrap">
+                        @if (editChart.Points.Count > 1)
+                        {
+                            <svg viewBox="0 0 980 360" class="chart-svg" role="img" aria-label="Andamento frecce del programma in modifica">
+                                <rect x="0" y="0" width="980" height="360" fill="transparent"></rect>
+
+                                @foreach (var phase in editChart.Phases)
+                                {
+                                    <rect x="@TrainingChartBuilder.Svg(phase.StartX)" y="30" width="@TrainingChartBuilder.Svg(phase.Width)" height="270" class="phase-band @phase.CssClass"></rect>
+                                    <svg:text x="@TrainingChartBuilder.Svg(phase.LabelX)" y="46" text-anchor="middle" class="phase-label">@phase.Label</svg:text>
+                                }
+
+                                @foreach (var tick in editChart.Ticks)
+                                {
+                                    <line x1="70" y1="@TrainingChartBuilder.Svg(tick.Y)" x2="950" y2="@TrainingChartBuilder.Svg(tick.Y)" class="grid"></line>
+                                    <svg:text x="62" y="@TrainingChartBuilder.Svg(tick.Y)" text-anchor="end" class="tick-label">@tick.Label</svg:text>
+                                }
+
+                                <line x1="70" y1="300" x2="950" y2="300" class="axis"></line>
+                                <line x1="70" y1="30" x2="70" y2="300" class="axis"></line>
+
+                                @for (var index = 0; index < editChart.Points.Count; index++)
+                                {
+                                    if (ShouldRenderXLabel(editChart, index))
+                                    {
+                                        var point = editChart.Points[index];
+                                        <line x1="@TrainingChartBuilder.Svg(point.X)" y1="300" x2="@TrainingChartBuilder.Svg(point.X)" y2="306" class="axis"></line>
+                                        <svg:text x="@TrainingChartBuilder.Svg(point.X)" y="320" text-anchor="middle" class="tick-label">@point.Label</svg:text>
+                                    }
+                                }
+
+                                <path d="@BuildForceAreaPath(editChart)" style="fill: rgba(214, 106, 75, 0.22);"></path>
+                                <path d="@BuildBalanceAreaPath(editChart)" style="fill: rgba(80, 176, 122, 0.2);"></path>
+                                <path d="@BuildObjectiveAreaPath(editChart)" style="fill: rgba(81, 139, 224, 0.18);"></path>
+
+                                <polyline points="@BuildForceLine(editChart)" style="fill:none;stroke:rgb(214, 106, 75);stroke-width:2.2;"></polyline>
+                                <polyline points="@BuildBalanceLine(editChart)" style="fill:none;stroke:rgb(66, 157, 108);stroke-width:2.2;"></polyline>
+                                <polyline points="@BuildObjectiveLine(editChart)" style="fill:none;stroke:rgb(66, 120, 199);stroke-width:2.2;"></polyline>
+                                <polyline points="@BuildTotalLine(editChart)" style="fill:none;stroke:rgb(38, 45, 52);stroke-width:3;"></polyline>
+                            </svg>
+                        }
+                    </div>
+                </div>
+
+                <div class="edit-modal-table-scroll">
+                    <table class="plans-table preview-table">
+                        <thead>
+                            <tr><th>Data</th><th>Sessione</th><th>Tot.</th><th>Forza</th><th>Equilibrio</th><th>Obiettivo</th><th>Esercizio Forza</th><th>Esercizio Equilibrio</th><th>Esercizio Obiettivo</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in editRows)
+                            {
+                                <tr>
+                                    <td>@row.SessionDate.ToString("dd/MM")</td>
+                                    <td>@row.SessionNumber</td>
+                                    <td class="total-arrows-display">
+                                        @(row.ForceArrows + row.BalanceArrows + row.ObjectiveArrows)
+                                    </td>
+                                    <td>
+                                        <input type="number" min="0" @bind="row.ForceArrows" @bind:after="() => OnArrowsChanged(row)" class="inline-edit-input" />
+                                    </td>
+                                    <td>
+                                        <input type="number" min="0" @bind="row.BalanceArrows" @bind:after="() => OnArrowsChanged(row)" class="inline-edit-input" />
+                                    </td>
+                                    <td>
+                                        <input type="number" min="0" @bind="row.ObjectiveArrows" @bind:after="() => OnArrowsChanged(row)" class="inline-edit-input" />
+                                    </td>
+                                    <td>
+                                        <button type="button" class="exercise-picker-btn" @onclick='() => OpenExercisePickerForRowAsync(row, "strength")'>
+                                            @ResolveExerciseTitle(row.StrengthExerciseId, row.StrengthExercise, _savedPlanEditExercises)
+                                        </button>
+                                    </td>
+                                    <td>
+                                        <button type="button" class="exercise-picker-btn" @onclick='() => OpenExercisePickerForRowAsync(row, "balance")'>
+                                            @ResolveExerciseTitle(row.BalanceExerciseId, row.BalanceExercise, _savedPlanEditExercises)
+                                        </button>
+                                    </td>
+                                    <td>
+                                        <button type="button" class="exercise-picker-btn" @onclick='() => OpenExercisePickerForRowAsync(row, "objective")'>
+                                            @ResolveExerciseTitle(row.ObjectiveExerciseId, row.ObjectiveExercise, _savedPlanEditExercises)
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+
+            <div class="modal-actions edit-modal-footer">
+                <button class="btn-save" @onclick="SaveEditedPlanAsync">Salva modifiche</button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (_publishedPlanEditModal is not null)
+{
+    var editRows = _publishedPlanEditRows;
+    var editChart = _publishedPlanEditChart;
+
+    <div class="coach-modal-backdrop" @onclick="ClosePublishedPlanEditModal">
+        <div class="coach-modal coach-modal-wide" @onclick:stopPropagation="true">
+            <div class="coach-modal-head">
+                <div>
+                    <p class="modal-kicker">Modifica programma pubblicato</p>
+                    <h3>@_publishedPlanEditModal.Title</h3>
+                    <p class="muted">@_publishedPlanEditModal.Athlete.DisplayName · @_publishedPlanEditModal.PublishedAt.ToLocalTime().ToString("dd/MM/yyyy HH:mm")</p>
+                </div>
+                <button type="button" class="modal-close" @onclick="ClosePublishedPlanEditModal">Chiudi</button>
+            </div>
+
+            @if (editRows.Count > 0)
+            {
+                <div class="edit-modal-chart-fixed">
+                    <div class="chart-panel-head">
+                        <h3>Andamento frecce</h3>
+                        <div class="chart-legend">
+                            <span class="legend-item total">Totale</span>
+                            <span class="legend-item force">Forza</span>
+                            <span class="legend-item balance">Equilibrio</span>
+                            <span class="legend-item objective">Obiettivo</span>
+                        </div>
+                    </div>
+
+                    <div class="chart-wrap">
+                        @if (editChart.Points.Count > 1)
+                        {
+                            <svg viewBox="0 0 980 360" class="chart-svg" role="img" aria-label="Andamento frecce del programma pubblicato in modifica">
+                                <rect x="0" y="0" width="980" height="360" fill="transparent"></rect>
+
+                                @foreach (var phase in editChart.Phases)
+                                {
+                                    <rect x="@TrainingChartBuilder.Svg(phase.StartX)" y="30" width="@TrainingChartBuilder.Svg(phase.Width)" height="270" class="phase-band @phase.CssClass"></rect>
+                                    <svg:text x="@TrainingChartBuilder.Svg(phase.LabelX)" y="46" text-anchor="middle" class="phase-label">@phase.Label</svg:text>
+                                }
+
+                                @foreach (var tick in editChart.Ticks)
+                                {
+                                    <line x1="70" y1="@TrainingChartBuilder.Svg(tick.Y)" x2="950" y2="@TrainingChartBuilder.Svg(tick.Y)" class="grid"></line>
+                                    <svg:text x="62" y="@TrainingChartBuilder.Svg(tick.Y)" text-anchor="end" class="tick-label">@tick.Label</svg:text>
+                                }
+
+                                <line x1="70" y1="300" x2="950" y2="300" class="axis"></line>
+                                <line x1="70" y1="30" x2="70" y2="300" class="axis"></line>
+
+                                @for (var index = 0; index < editChart.Points.Count; index++)
+                                {
+                                    if (ShouldRenderXLabel(editChart, index))
+                                    {
+                                        var point = editChart.Points[index];
+                                        <line x1="@TrainingChartBuilder.Svg(point.X)" y1="300" x2="@TrainingChartBuilder.Svg(point.X)" y2="306" class="axis"></line>
+                                        <svg:text x="@TrainingChartBuilder.Svg(point.X)" y="320" text-anchor="middle" class="tick-label">@point.Label</svg:text>
+                                    }
+                                }
+
+                                <path d="@BuildForceAreaPath(editChart)" style="fill: rgba(214, 106, 75, 0.22);"></path>
+                                <path d="@BuildBalanceAreaPath(editChart)" style="fill: rgba(80, 176, 122, 0.2);"></path>
+                                <path d="@BuildObjectiveAreaPath(editChart)" style="fill: rgba(81, 139, 224, 0.18);"></path>
+
+                                <polyline points="@BuildForceLine(editChart)" style="fill:none;stroke:rgb(214, 106, 75);stroke-width:2.2;"></polyline>
+                                <polyline points="@BuildBalanceLine(editChart)" style="fill:none;stroke:rgb(66, 157, 108);stroke-width:2.2;"></polyline>
+                                <polyline points="@BuildObjectiveLine(editChart)" style="fill:none;stroke:rgb(66, 120, 199);stroke-width:2.2;"></polyline>
+                                <polyline points="@BuildTotalLine(editChart)" style="fill:none;stroke:rgb(38, 45, 52);stroke-width:3;"></polyline>
+                            </svg>
+                        }
+                    </div>
+                </div>
+
+                <div class="edit-modal-table-scroll">
+                    <table class="plans-table preview-table">
+                        <thead>
+                            <tr><th>Data</th><th>Sessione</th><th>Tot.</th><th>Forza</th><th>Equilibrio</th><th>Obiettivo</th><th>Esercizio Forza</th><th>Esercizio Equilibrio</th><th>Esercizio Obiettivo</th></tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in editRows)
+                            {
+                                <tr>
+                                    <td>@row.SessionDate.ToString("dd/MM")</td>
+                                    <td>@row.SessionNumber</td>
+                                    <td class="total-arrows-display">
+                                        @(row.ForceArrows + row.BalanceArrows + row.ObjectiveArrows)
+                                    </td>
+                                    <td>
+                                        <input type="number" min="0" @bind="row.ForceArrows" @bind:after="() => OnArrowsChanged(row)" class="inline-edit-input" />
+                                    </td>
+                                    <td>
+                                        <input type="number" min="0" @bind="row.BalanceArrows" @bind:after="() => OnArrowsChanged(row)" class="inline-edit-input" />
+                                    </td>
+                                    <td>
+                                        <input type="number" min="0" @bind="row.ObjectiveArrows" @bind:after="() => OnArrowsChanged(row)" class="inline-edit-input" />
+                                    </td>
+                                    <td>
+                                        <button type="button" class="exercise-picker-btn" @onclick='() => OpenExercisePickerForRowAsync(row, "strength")'>
+                                            @ResolveExerciseTitle(row.StrengthExerciseId, row.StrengthExercise, _publishedPlanEditExercises)
+                                        </button>
+                                    </td>
+                                    <td>
+                                        <button type="button" class="exercise-picker-btn" @onclick='() => OpenExercisePickerForRowAsync(row, "balance")'>
+                                            @ResolveExerciseTitle(row.BalanceExerciseId, row.BalanceExercise, _publishedPlanEditExercises)
+                                        </button>
+                                    </td>
+                                    <td>
+                                        <button type="button" class="exercise-picker-btn" @onclick='() => OpenExercisePickerForRowAsync(row, "objective")'>
+                                            @ResolveExerciseTitle(row.ObjectiveExerciseId, row.ObjectiveExercise, _publishedPlanEditExercises)
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+
+            <div class="modal-actions edit-modal-footer">
+                <button class="btn-save" @onclick="SavePublishedEditedPlanAsync">Salva modifiche</button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (_showExercisePickerModal && _exercisePickerRow is not null)
+{
+    <div class="coach-modal-backdrop" @onclick="CloseExercisePickerModal">
+        <div class="coach-modal" @onclick:stopPropagation="true">
+            <div class="coach-modal-head">
+                <div>
+                    <p class="modal-kicker">Sostituisci esercizio</p>
+                    <h3>@_exercisePickerTitle</h3>
+                </div>
+                <button type="button" class="modal-close" @onclick="CloseExercisePickerModal">Chiudi</button>
+            </div>
+
+            @* ── AI-suggested range hint ─────────────────────── *@
+            @if (_exercisePickerAiScoreMin.HasValue && _exercisePickerAiScoreMax.HasValue)
+            {
+                <div class="picker-ai-hint">
+                    <span>&#128161; Range AI suggerito:</span>
+                    <strong>@_exercisePickerAiScoreMin.Value.ToString("0.0") &ndash; @_exercisePickerAiScoreMax.Value.ToString("0.0")</strong>
+                    <button type="button" class="picker-apply-hint" @onclick="ApplyAiHintToFilter">Applica</button>
+                </div>
+            }
+
+            @* ── Difficulty filter ───────────────────────────── *@
+            <div class="picker-filter-row">
+                <label class="picker-filter-label">Difficolt&agrave; min</label>
+                <input type="number" class="picker-filter-input" min="1" max="10" step="0.5"
+                       placeholder="1.0" value="@_exercisePickerScoreMin"
+                       @onchange="e => OnPickerScoreMinChanged(e)" />
+                <label class="picker-filter-label">max</label>
+                <input type="number" class="picker-filter-input" min="1" max="10" step="0.5"
+                       placeholder="10.0" value="@_exercisePickerScoreMax"
+                       @onchange="e => OnPickerScoreMaxChanged(e)" />
+                <button type="button" class="picker-sort-toggle" @onclick="TogglePickerDifficultySort" title="@GetPickerDifficultySortTitle()">
+                    @GetPickerDifficultySortLabel()
+                </button>
+                <button type="button" class="picker-filter-clear" @onclick="ClearPickerScoreFilter" title="Rimuovi filtro">&#x2715;</button>
+            </div>
+
+            @if (_exercisePickerOptions.Count == 0)
+            {
+                <p class="muted">Nessun esercizio disponibile con questi criteri.</p>
+            }
+            else
+            {
+                <div class="exercise-picker-list">
+                    @foreach (var exercise in _exercisePickerOptions)
+                    {
+                        <div class="exercise-picker-item">
+                            <div class="exercise-picker-main">
+                                <button type="button" class="exercise-picker-option" @onclick="() => SelectExerciseForRow(exercise)">
+                                    <strong>@exercise.Title</strong>
+                                    <span>
+                                        Frecce min @exercise.MinArrows
+                                        @if (exercise.DifficultyScore.HasValue)
+                                        {
+                                            <span class="picker-diff-badge picker-diff-@PickerDiffClass(exercise.DifficultyScore.Value)">&#9733; @exercise.DifficultyScore.Value.ToString("0.0")</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="picker-diff-badge picker-diff-none">&#9733; &mdash;</span>
+                                        }
+                                    </span>
+                                </button>
+                                <button type="button" class="exercise-picker-detail-btn" @onclick="() => ToggleExerciseDetails(exercise.Id)">
+                                    @(_exercisePickerDetailsExerciseId == exercise.Id ? "Nascondi" : "Descrizione")
+                                </button>
+                            </div>
+
+                            @if (_exercisePickerDetailsExerciseId == exercise.Id)
+                            {
+                                <div class="exercise-picker-details-panel">
+                                    @if (string.IsNullOrWhiteSpace(exercise.ExtendedDescription))
+                                    {
+                                        <span class="muted">Nessuna descrizione estesa disponibile.</span>
+                                    }
+                                    else
+                                    {
+                                        @exercise.ExtendedDescription
+                                    }
+                                </div>
+                            }
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    </div>
+}
+
+<style>
+    .coach-shell { max-width: 860px; margin: 0 auto; display: grid; gap: 1.25rem; }
+    .coach-header { display: flex; align-items: start; justify-content: space-between; gap: 1rem; }
+    .coach-header h1 { font-size: 1.6rem; font-weight: 800; color: #1a3f3d; margin: 0 0 .25rem; }
+    .coach-header-actions { display: flex; align-items: center; gap: .65rem; flex-wrap: wrap; justify-content: flex-end; }
+    .coach-card { background: #fff; border-radius: 16px; padding: 1.5rem; box-shadow: 0 2px 12px rgba(0,0,0,.06); }
+    .coach-card h2 { font-size: 1.05rem; font-weight: 700; color: #1a3f3d; margin: 0 0 .75rem; }
+    .dashboard-actions-card { display: grid; gap: 1rem; }
+    .dashboard-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .9rem; }
+    .dashboard-action { text-align: left; border: 1px solid #d6e2de; background: linear-gradient(180deg, #fbfdfc 0%, #f3f8f6 100%); border-radius: 16px; padding: 1rem; display: grid; gap: .45rem; cursor: pointer; transition: transform .14s ease, box-shadow .14s ease, border-color .14s ease; }
+    .dashboard-action:hover { transform: translateY(-1px); box-shadow: 0 8px 24px rgba(0,0,0,.08); border-color: #b7cbc4; }
+    .dashboard-action-icon { font-size: 1.05rem; color: #1a3f3d; opacity: .9; }
+    .dashboard-action-count { font-size: 1.55rem; font-weight: 800; color: #1a3f3d; }
+    .dashboard-action-title { font-size: .98rem; font-weight: 800; color: #1a3f3d; }
+    .dashboard-action-text { font-size: .84rem; line-height: 1.45; color: #57726b; }
+    .key-row { display: flex; gap: .75rem; }
+    .key-input { flex: 1; border: 1px solid #d0e0dc; border-radius: 8px; padding: .55rem .8rem; font-size: .9rem; }
+    .api-key-status { display: inline-flex; align-items: center; border-radius: 999px; padding: .28rem .7rem; font-size: .82rem; font-weight: 700; }
+    .api-key-status-header { white-space: nowrap; }
+    .api-key-status.configured { background: #e4f7ed; color: #1f6342; }
+    .api-key-status.missing { background: #fce8e4; color: #8b2b1a; }
+    .btn-save, .btn-add { background: #1a3f3d; color: #fff; border: none; border-radius: 8px; padding: .55rem 1.1rem; font-weight: 700; cursor: pointer; white-space: nowrap; }
+    .btn-save:hover, .btn-add:hover { background: #0f2c2a; }
+    .btn-add:disabled { opacity: .4; cursor: not-allowed; }
+    .btn-open { background: #eef6f4; color: #1a3f3d; border: 1px solid #cddfda; border-radius: 8px; padding: .3rem .75rem; font-size: .82rem; cursor: pointer; }
+    .btn-remove { background: transparent; color: #8b2b1a; border: 1px solid #8b2b1a; border-radius: 8px; padding: .3rem .75rem; font-size: .82rem; cursor: pointer; }
+    .athlete-add { display: flex; gap: .75rem; margin-bottom: 1rem; }
+    .athlete-select { flex: 1; border: 1px solid #d0e0dc; border-radius: 8px; padding: .5rem .7rem; font-size: .88rem; }
+    .athlete-list { display: grid; gap: .5rem; }
+    .athlete-row { display: flex; align-items: center; justify-content: space-between; background: #f5f9f7; border-radius: 10px; padding: .7rem 1rem; }
+    .athlete-info { display: flex; flex-direction: column; gap: .1rem; }
+    .athlete-info strong { font-size: .92rem; color: #1a3f3d; }
+    .athlete-info .muted { font-size: .8rem; }
+    .plans-table-wrap { overflow-x: auto; }
+    .plans-table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+    .plans-table th { text-align: left; padding: .5rem .75rem; background: #f5f9f7; color: #4a6a62; font-size: .78rem; text-transform: uppercase; }
+    .plans-table td { padding: .6rem .75rem; border-bottom: 1px solid #f0f5f3; }
+    .plan-actions-cell { display: flex; gap: .5rem; justify-content: flex-end; }
+    .status-pill { display: inline-block; border-radius: 999px; padding: .15rem .6rem; font-size: .78rem; font-weight: 700; }
+    .status-pill.enabled { background: #e4f7ed; color: #1f6342; }
+    .status-pill.disabled { background: #f0f0f0; color: #666; }
+    .coach-modal-backdrop { position: fixed; inset: 0; background: rgba(16, 24, 24, .45); display: flex; align-items: center; justify-content: center; padding: 1rem; z-index: 1000; }
+    .coach-modal { width: min(640px, 100%); background: #fff; border-radius: 18px; box-shadow: 0 18px 60px rgba(0,0,0,.22); padding: 1.15rem; display: grid; gap: .85rem; }
+    .coach-modal-wide { width: min(1120px, 100%); max-height: 90vh; overflow: hidden; display: flex; flex-direction: column; gap: .85rem; padding: 1.15rem; }
+    .edit-modal-chart-fixed { flex-shrink: 0; display: grid; gap: .75rem; border-bottom: 1px solid #eef3f1; padding-bottom: .75rem; }
+    .edit-modal-chart-fixed .chart-wrap { max-height: 240px; aspect-ratio: 980 / 360; }
+    .edit-modal-table-scroll { flex: 1; overflow-y: auto; overflow-x: auto; border-radius: 8px; }
+    .edit-modal-table-scroll .plans-table thead th { position: sticky; top: 0; background: #f5f9f7; z-index: 1; }
+    .edit-modal-footer { flex-shrink: 0; padding-top: .5rem; border-top: 1px solid #eef3f1; }
+    .coach-modal-head { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; }
+    .coach-modal-head h3 { margin: .15rem 0 0; color: #1a3f3d; font-size: 1.05rem; }
+    .modal-kicker { margin: 0; font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; color: #9b693f; }
+    .modal-close { border: 1px solid #d0e0dc; background: transparent; border-radius: 999px; padding: .35rem .7rem; cursor: pointer; }
+    .modal-actions { display: flex; justify-content: flex-end; }
+    .chart-panel { display: grid; gap: .75rem; }
+    .chart-panel-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .75rem; }
+    .chart-panel-head h3 { margin: 0; font-size: 1rem; color: #1a3f3d; }
+    .chart-legend { display: flex; flex-wrap: wrap; gap: .45rem; }
+    .legend-item { border-radius: 999px; padding: .25rem .6rem; font-size: .74rem; font-weight: 700; }
+    .legend-item.total { background: rgba(38, 45, 52, .1); color: rgb(38, 45, 52); }
+    .legend-item.force { background: rgba(214, 106, 75, .12); color: rgb(158, 73, 48); }
+    .legend-item.balance { background: rgba(66, 157, 108, .12); color: rgb(49, 118, 81); }
+    .legend-item.objective { background: rgba(66, 120, 199, .12); color: rgb(53, 96, 160); }
+    .chart-wrap { overflow-x: auto; }
+    .chart-svg { width: 100%; min-width: 760px; height: auto; display: block; }
+    .phase-band { opacity: .45; }
+    .phase-band-initial { fill: rgba(207, 177, 140, 0.22); }
+    .phase-band-central { fill: rgba(126, 170, 150, 0.18); }
+    .phase-band-final { fill: rgba(184, 137, 110, 0.16); }
+    .phase-label { font-size: 11px; fill: #6f7a77; }
+    .grid { stroke: rgba(61, 84, 83, .14); stroke-width: 1; }
+    .axis { stroke: rgba(39, 59, 58, .35); stroke-width: 1.2; }
+    .tick-label { font-size: 11px; fill: #5a7a72; }
+    .preview-table td { vertical-align: top; }
+    .inline-edit-input { 
+        border: none; 
+        background: transparent; 
+        padding: .3rem .4rem; 
+        font-size: .85rem; 
+        width: 100%; 
+        max-width: 70px; 
+        text-align: center; 
+        color: var(--tg-ink);
+        font-weight: 600;
+        cursor: pointer;
+        transition: all .15s ease;
+        border-radius: 6px;
+    }
+    .inline-edit-input:hover {
+        background: rgba(26, 63, 61, 0.06);
+        border: 1px solid rgba(26, 63, 61, 0.2);
+    }
+    .inline-edit-input:focus { 
+        outline: none; 
+        background: rgba(26, 63, 61, 0.08);
+        border: 1px solid #1a3f3d;
+        box-shadow: 0 0 0 2px rgba(26, 63, 61, .12);
+    }
+    .total-arrows-display {
+        font-weight: 700;
+        color: #1a3f3d;
+        text-align: center;
+        font-size: .9rem;
+    }
+    .exercise-picker-btn {
+        width: 100%;
+        border: 1px solid #d0e0dc;
+        border-radius: 8px;
+        background: #f6faf8;
+        color: #1a3f3d;
+        font-size: .8rem;
+        text-align: left;
+        padding: .35rem .55rem;
+        cursor: pointer;
+        line-height: 1.35;
+    }
+    .exercise-picker-btn:hover { background: #ebf5f1; }
+    .exercise-picker-list {
+        display: grid;
+        gap: .5rem;
+        max-height: 52vh;
+        overflow-y: auto;
+        padding-right: .2rem;
+    }
+    .exercise-picker-item {
+        display: grid;
+        gap: .35rem;
+    }
+    .exercise-picker-main {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: .45rem;
+        align-items: stretch;
+    }
+    .exercise-picker-option {
+        border: 1px solid #d0e0dc;
+        border-radius: 10px;
+        background: #fff;
+        text-align: left;
+        padding: .65rem .75rem;
+        cursor: pointer;
+        display: grid;
+        gap: .2rem;
+    }
+    .exercise-picker-option:hover { background: #f5f9f7; }
+    .exercise-picker-option strong {
+        color: #1a3f3d;
+        font-size: .88rem;
+    }
+    .exercise-picker-option span {
+        color: #5a7a72;
+        font-size: .76rem;
+    }
+    .exercise-picker-detail-btn {
+        border: 1.5px solid #cfe0dc;
+        border-radius: 10px;
+        min-width: 6.3rem;
+        padding: 0 .75rem;
+        font-size: .78rem;
+        font-weight: 700;
+        color: #1a3f3d;
+        background: linear-gradient(180deg, #fbfdfc 0%, #f2f8f6 100%);
+        cursor: pointer;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.8);
+        transition: border-color .14s ease, box-shadow .14s ease, background .14s ease;
+    }
+    .exercise-picker-detail-btn:hover {
+        border-color: #b7cbc4;
+        background: linear-gradient(180deg, #ffffff 0%, #f5faf8 100%);
+    }
+    .exercise-picker-detail-btn:focus {
+        outline: none;
+        border-color: #3d7a6e;
+        box-shadow: 0 0 0 3px rgba(61,122,110,.12);
+    }
+    .exercise-picker-details-panel {
+        border: 1px solid #e3ece9;
+        border-radius: 10px;
+        background: #f9fcfb;
+        color: #36514b;
+        font-size: .82rem;
+        line-height: 1.5;
+        padding: .6rem .75rem;
+        white-space: pre-wrap;
+    }
+    .picker-diff-badge {
+        display: inline-flex;
+        align-items: center;
+        margin-left: .4rem;
+        padding: .1rem .45rem;
+        border-radius: 999px;
+        font-size: .72rem;
+        font-weight: 700;
+        vertical-align: middle;
+    }
+    .picker-diff-none  { background: #e8eded; color: #6b8280; }
+    .picker-diff-low   { background: #d4edda; color: #1a6630; }
+    .picker-diff-mid   { background: #fff3cd; color: #856404; }
+    .picker-diff-high  { background: #fde8cb; color: #8a4100; }
+    .picker-diff-vhigh { background: #f8d7da; color: #721c24; }
+    .picker-diff-max   { background: #e8cdf7; color: #4a1070; }
+    .picker-filter-row {
+        display: flex;
+        align-items: center;
+        gap: .5rem;
+        padding: .5rem .25rem .25rem;
+        flex-wrap: wrap;
+    }
+    .picker-filter-label {
+        font-size: .78rem;
+        font-weight: 700;
+        color: #5f7971;
+        white-space: nowrap;
+    }
+    .picker-filter-input {
+        width: 5.4rem;
+        height: 2.2rem;
+        border: 1.5px solid #cfe0dc;
+        border-radius: 10px;
+        padding: 0 .7rem;
+        font-size: .84rem;
+        font-weight: 600;
+        background: linear-gradient(180deg, #fbfdfc 0%, #f2f8f6 100%);
+        color: #1a3f3d;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.8);
+        appearance: textfield;
+        -moz-appearance: textfield;
+        transition: border-color .14s ease, box-shadow .14s ease, background .14s ease;
+    }
+    .picker-filter-input::-webkit-outer-spin-button,
+    .picker-filter-input::-webkit-inner-spin-button {
+        -webkit-appearance: none;
+        margin: 0;
+    }
+    .picker-filter-input::placeholder {
+        color: #87a09a;
+        font-weight: 500;
+    }
+    .picker-filter-input:hover {
+        border-color: #b7cbc4;
+        background: linear-gradient(180deg, #ffffff 0%, #f5faf8 100%);
+    }
+    .picker-filter-input:focus {
+        outline: none;
+        border-color: #3d7a6e;
+        box-shadow: 0 0 0 3px rgba(61,122,110,.12);
+        background: #fff;
+    }
+    .picker-sort-toggle {
+        height: 2.2rem;
+        border: 1.5px solid #cfe0dc;
+        border-radius: 10px;
+        padding: 0 .8rem;
+        font-size: .82rem;
+        font-weight: 700;
+        color: #1a3f3d;
+        background: linear-gradient(180deg, #fbfdfc 0%, #f2f8f6 100%);
+        cursor: pointer;
+        white-space: nowrap;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.8);
+        transition: border-color .14s ease, box-shadow .14s ease, background .14s ease;
+    }
+    .picker-sort-toggle:hover {
+        border-color: #b7cbc4;
+        background: linear-gradient(180deg, #ffffff 0%, #f5faf8 100%);
+    }
+    .picker-sort-toggle:focus {
+        outline: none;
+        border-color: #3d7a6e;
+        box-shadow: 0 0 0 3px rgba(61,122,110,.12);
+    }
+    .picker-filter-clear {
+        width: 2.2rem;
+        height: 2.2rem;
+        border: 1.5px solid #e2c9c9;
+        border-radius: 10px;
+        background: linear-gradient(180deg, #fffafa 0%, #fdf0f0 100%);
+        color: #a53a3a;
+        font-size: .95rem;
+        font-weight: 800;
+        line-height: 1;
+        cursor: pointer;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 0;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.85);
+        transition: transform .12s ease, border-color .12s ease, background .12s ease, box-shadow .12s ease;
+    }
+    .picker-filter-clear:hover {
+        border-color: #d8abab;
+        background: linear-gradient(180deg, #fff4f4 0%, #fbe3e3 100%);
+    }
+    .picker-filter-clear:focus {
+        outline: none;
+        box-shadow: 0 0 0 3px rgba(184,64,64,.12);
+    }
+    .picker-filter-clear:active {
+        transform: translateY(1px);
+    }
+    .picker-ai-hint {
+        display: flex;
+        align-items: center;
+        gap: .55rem;
+        background: #fffbf0;
+        border: 1px solid #f0e08a;
+        border-radius: 8px;
+        padding: .4rem .75rem;
+        font-size: .82rem;
+        color: #5a4a00;
+        flex-wrap: wrap;
+    }
+    .picker-apply-hint {
+        border: 1px solid #c8b030;
+        background: #fff7cc;
+        color: #5a4a00;
+        border-radius: 6px;
+        padding: .2rem .6rem;
+        font-size: .78rem;
+        cursor: pointer;
+        margin-left: auto;
+    }
+    .picker-apply-hint:hover { background: #fff0aa; }
+    @@media (max-width: 720px) {
+        .coach-header { flex-direction: column; }
+        .coach-header-actions { justify-content: flex-start; }
+        .dashboard-actions { grid-template-columns: 1fr; }
+        .plan-actions-cell { justify-content: flex-start; flex-wrap: wrap; }
+    }
+</style>
+
+@code {
+    private string _coachId = "";
+    private string _apiKey = "";
+    private string _apiKeyDraft = "";
+    private bool _showApiKeyModal;
+    private bool _showAthletesModal;
+    private bool _showSavedPlansModal;
+    private bool _showPublishedPlansModal;
+    private bool _hasApiKey;
+    private string _msg = "";
+    private bool _ok;
+    private string _selectedAthleteToAdd = "";
+
+    private List<ApplicationUser> _myAthletes = [];
+    private List<ApplicationUser> _availableAthletes = [];
+    private List<SavedPlan> _savedPlans = [];
+    private List<PublishedPlan> _publishedPlans = [];
+    private Dictionary<int, string> _savedPlanAssignments = [];
+    private PublishedPlan? _publishedPreview;
+    private List<TrainingSessionPlanRow> _publishedPreviewRows = [];
+    private Dictionary<int, Exercise> _publishedPreviewExercises = [];
+    private TrainingChartData _publishedPreviewChart = new([], [], []);
+    private PublishedPlan? _publishedPlanEditModal;
+    private List<TrainingSessionPlanRow> _publishedPlanEditRows = [];
+    private Dictionary<int, Exercise> _publishedPlanEditExercises = [];
+    private TrainingChartData _publishedPlanEditChart = new([], [], []);
+    private SavedPlan? _savedPlanEditModal;
+    private List<TrainingSessionPlanRow> _savedPlanEditRows = [];
+    private Dictionary<int, Exercise> _savedPlanEditExercises = [];
+    private Dictionary<string, int> _categoryIdBySlug = [];
+    private TrainingChartData _savedPlanEditChart = new([], [], []);
+
+    private bool _showExercisePickerModal;
+    private TrainingSessionPlanRow? _exercisePickerRow;
+    private string _exercisePickerTarget = "";
+    private int _exercisePickerCategoryId;
+    private string _exercisePickerTitle = "";
+    private List<Exercise> _exercisePickerOptions = [];
+    private decimal? _exercisePickerScoreMin;
+    private decimal? _exercisePickerScoreMax;
+    private decimal? _exercisePickerAiScoreMin;
+    private decimal? _exercisePickerAiScoreMax;
+    private string _exercisePickerDifficultySort = "none";
+    private int? _exercisePickerDetailsExerciseId;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var auth = await AuthProvider.GetAuthenticationStateAsync();
+        _coachId = auth.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
+        if (string.IsNullOrEmpty(_coachId)) return;
+
+        _apiKey = await CoachSettings.GetApiKeyAsync(_coachId) ?? "";
+        _apiKeyDraft = _apiKey;
+        _hasApiKey = !string.IsNullOrWhiteSpace(_apiKey);
+
+        var categories = await ExerciseService.GetCategoriesAsync();
+        _categoryIdBySlug = categories.ToDictionary(x => x.Slug, x => x.Id);
+
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _myAthletes = await UserMgmt.GetAthletesForCoachAsync(_coachId);
+        _availableAthletes = await UserMgmt.GetUnassignedAthletesAsync();
+        _savedPlans = await SavedPlanService.GetByCoachAsync(_coachId);
+        _publishedPlans = await PlanService.GetByCoachAsync(_coachId);
+        _savedPlanAssignments = _savedPlans.ToDictionary(
+            plan => plan.Id,
+            plan => _savedPlanAssignments.TryGetValue(plan.Id, out var athleteId) ? athleteId : string.Empty);
+    }
+
+    private async Task SaveApiKeyAsync()
+    {
+        if (string.IsNullOrWhiteSpace(_apiKeyDraft)) return;
+        _apiKey = _apiKeyDraft.Trim();
+        await CoachSettings.SaveApiKeyAsync(_coachId, _apiKey);
+        _hasApiKey = true;
+        _showApiKeyModal = false;
+        _msg = "Chiave API aggiornata.";
+        _ok = true;
+    }
+
+    private void OpenApiKeyModal()
+    {
+        _apiKeyDraft = _apiKey;
+        _showApiKeyModal = true;
+    }
+
+    private void CloseApiKeyModal()
+    {
+        _showApiKeyModal = false;
+    }
+
+    private void OpenAthletesModal()
+    {
+        _showAthletesModal = true;
+    }
+
+    private void CloseAthletesModal()
+    {
+        _showAthletesModal = false;
+    }
+
+    private void OpenSavedPlansModal()
+    {
+        _showSavedPlansModal = true;
+    }
+
+    private void CloseSavedPlansModal()
+    {
+        _showSavedPlansModal = false;
+    }
+
+    private void OpenPublishedPlansModal()
+    {
+        _showPublishedPlansModal = true;
+    }
+
+    private void ClosePublishedPlansModal()
+    {
+        _showPublishedPlansModal = false;
+    }
+
+    private async Task AddAthleteAsync()
+    {
+        if (string.IsNullOrEmpty(_selectedAthleteToAdd)) return;
+        await UserMgmt.AddAthleteToCoachAsync(_coachId, _selectedAthleteToAdd);
+        _selectedAthleteToAdd = "";
+        _msg = "Atleta aggiunto."; _ok = true;
+        await LoadAsync();
+    }
+
+    private async Task RemoveAthleteAsync(ApplicationUser athlete)
+    {
+        await UserMgmt.RemoveAthleteFromCoachAsync(_coachId, athlete.Id);
+        _msg = $"{athlete.DisplayName} rimosso."; _ok = true;
+        await LoadAsync();
+    }
+
+    private async Task DeactivatePlanAsync(int planId)
+    {
+        await PlanService.DeactivateAsync(planId, _coachId);
+        _msg = "Programma archiviato."; _ok = true;
+        await LoadAsync();
+    }
+
+    private async Task AssignSavedPlanAsync(SavedPlan plan)
+    {
+        var athleteId = GetSelectedAthleteForSavedPlan(plan.Id);
+        if (string.IsNullOrWhiteSpace(athleteId)) return;
+
+        await SavedPlanService.AssignAsync(plan.Id, _coachId, athleteId);
+        _msg = $"Programma '{plan.Title}' assegnato all'atleta selezionato.";
+        _ok = true;
+        await LoadAsync();
+    }
+
+    private async Task DeleteSavedPlanAsync(int savedPlanId)
+    {
+        await SavedPlanService.DeleteAsync(savedPlanId, _coachId);
+        _msg = "Programma salvato eliminato.";
+        _ok = true;
+        await LoadAsync();
+    }
+
+    private string GetSelectedAthleteForSavedPlan(int savedPlanId) =>
+        _savedPlanAssignments.TryGetValue(savedPlanId, out var athleteId) ? athleteId : string.Empty;
+
+    private async Task OpenPublishedPlanPreviewAsync(PublishedPlan plan)
+    {
+        _publishedPreview = plan;
+        _publishedPreviewRows = DeserializeRows(plan.PlanJson);
+        _publishedPreviewChart = TrainingChartBuilder.Build(_publishedPreviewRows);
+        _publishedPreviewExercises = await LoadExerciseLookupAsync(_publishedPreviewRows);
+    }
+
+    private void ClosePublishedPlanPreview()
+    {
+        _publishedPreview = null;
+        _publishedPreviewRows = [];
+        _publishedPreviewExercises = [];
+        _publishedPreviewChart = new([], [], []);
+    }
+
+    private async Task<Dictionary<int, Exercise>> LoadExerciseLookupAsync(IReadOnlyList<TrainingSessionPlanRow> rows)
+    {
+        var ids = rows
+            .SelectMany(row => new[] { row.StrengthExerciseId, row.BalanceExerciseId, row.ObjectiveExerciseId })
+            .Where(id => id.HasValue)
+            .Select(id => id!.Value)
+            .Distinct()
+            .ToArray();
+
+        if (ids.Length == 0)
+        {
+            return [];
+        }
+
+        return await ExerciseService.GetByIdsAsync(ids);
+    }
+
+    private static string ResolveExerciseTitle(int? exerciseId, string fallback, IReadOnlyDictionary<int, Exercise> lookup)
+    {
+        if (exerciseId.HasValue && lookup.TryGetValue(exerciseId.Value, out var exercise))
+        {
+            return exercise.Title;
+        }
+
+        if (!string.IsNullOrWhiteSpace(fallback))
+        {
+            return fallback;
+        }
+
+        return exerciseId.HasValue ? $"ID {exerciseId.Value}" : "Seleziona esercizio";
+    }
+
+    private static List<TrainingSessionPlanRow> DeserializeRows(string json)
+    {
+        try { return JsonSerializer.Deserialize<List<TrainingSessionPlanRow>>(json) ?? []; }
+        catch { return []; }
+    }
+
+    private static string BuildForceLine(TrainingChartData chart) =>
+        TrainingChartBuilder.BuildPolyline(chart.Points.Select(point => (point.X, point.YForceLine)));
+
+    private static string BuildBalanceLine(TrainingChartData chart) =>
+        TrainingChartBuilder.BuildPolyline(chart.Points.Select(point => (point.X, point.YBalanceLine)));
+
+    private static string BuildObjectiveLine(TrainingChartData chart) =>
+        TrainingChartBuilder.BuildPolyline(chart.Points.Select(point => (point.X, point.YObjectiveLine)));
+
+    private static string BuildTotalLine(TrainingChartData chart) =>
+        TrainingChartBuilder.BuildPolyline(chart.Points.Select(point => (point.X, point.YTotalLine)));
+
+    private static string BuildForceAreaPath(TrainingChartData chart) =>
+        TrainingChartBuilder.BuildAreaPath(chart.Points, point => point.YForceCum, _ => TrainingChartBuilder.PlotBottom);
+
+    private static string BuildBalanceAreaPath(TrainingChartData chart) =>
+        TrainingChartBuilder.BuildAreaPath(chart.Points, point => point.YBalanceCum, point => point.YForceCum);
+
+    private static string BuildObjectiveAreaPath(TrainingChartData chart) =>
+        TrainingChartBuilder.BuildAreaPath(chart.Points, point => point.YObjectiveCum, point => point.YBalanceCum);
+
+    private static bool ShouldRenderXLabel(TrainingChartData chart, int index)
+    {
+        var step = Math.Max(1, chart.Points.Count / 10);
+        return index == 0 || index == chart.Points.Count - 1 || index % step == 0;
+    }
+
+    private async Task OpenSavedPlanEditModalAsync(SavedPlan plan)
+    {
+        _savedPlanEditModal = plan;
+        _savedPlanEditRows = DeserializeRows(plan.PlanJson).ToList();
+        _savedPlanEditChart = TrainingChartBuilder.Build(_savedPlanEditRows);
+        _savedPlanEditExercises = await LoadExerciseLookupAsync(_savedPlanEditRows);
+    }
+
+    private void CloseSavedPlanEditModal()
+    {
+        _savedPlanEditModal = null;
+        _savedPlanEditRows = [];
+        _savedPlanEditExercises = [];
+        _savedPlanEditChart = new([], [], []);
+        CloseExercisePickerModal();
+    }
+
+    private async Task OpenPublishedPlanEditModalAsync(PublishedPlan plan)
+    {
+        _publishedPlanEditModal = plan;
+        _publishedPlanEditRows = DeserializeRows(plan.PlanJson).ToList();
+        _publishedPlanEditChart = TrainingChartBuilder.Build(_publishedPlanEditRows);
+        _publishedPlanEditExercises = await LoadExerciseLookupAsync(_publishedPlanEditRows);
+    }
+
+    private void ClosePublishedPlanEditModal()
+    {
+        _publishedPlanEditModal = null;
+        _publishedPlanEditRows = [];
+        _publishedPlanEditExercises = [];
+        _publishedPlanEditChart = new([], [], []);
+        CloseExercisePickerModal();
+    }
+
+    private void RefreshEditChart()
+    {
+        if (_savedPlanEditModal is not null)
+        {
+            _savedPlanEditChart = TrainingChartBuilder.Build(_savedPlanEditRows);
+        }
+
+        if (_publishedPlanEditModal is not null)
+        {
+            _publishedPlanEditChart = TrainingChartBuilder.Build(_publishedPlanEditRows);
+        }
+
+        StateHasChanged();
+    }
+
+    private void OnArrowsChanged(TrainingSessionPlanRow row)
+    {
+        row.TotalArrows = row.ForceArrows + row.BalanceArrows + row.ObjectiveArrows;
+        RefreshEditChart();
+    }
+
+    private async Task OpenExercisePickerForRowAsync(TrainingSessionPlanRow row, string target)
+    {
+        _exercisePickerRow = row;
+        _exercisePickerTarget = target;
+
+        int? currentExerciseId = target switch
+        {
+            "strength" => row.StrengthExerciseId,
+            "balance" => row.BalanceExerciseId,
+            _ => row.ObjectiveExerciseId
+        };
+
+        IReadOnlyDictionary<int, Exercise> activeLookup = _publishedPlanEditModal is not null
+            ? _publishedPlanEditExercises
+            : _savedPlanEditExercises;
+
+        var categoryId = 0;
+        if (currentExerciseId.HasValue && activeLookup.TryGetValue(currentExerciseId.Value, out var currentExercise))
+        {
+            categoryId = currentExercise.CategoryId;
+        }
+
+        if (categoryId == 0)
+        {
+            var fallbackSlug = target switch
+            {
+                "strength" => "FORZA",
+                "balance" => "EQUILIBRIO",
+                _ => "COORDINAZIONE"
+            };
+
+            _categoryIdBySlug.TryGetValue(fallbackSlug, out categoryId);
+        }
+
+        _exercisePickerCategoryId = categoryId;
+        _exercisePickerTitle = target switch
+        {
+            "strength" => "Scegli esercizio Forza",
+            "balance" => "Scegli esercizio Equilibrio",
+            _ => "Scegli esercizio Obiettivo"
+        };
+
+        // Keep the AI range as an optional hint, but open the picker showing the full catalog.
+        (_exercisePickerAiScoreMin, _exercisePickerAiScoreMax) = NormalizePickerRange(target switch
+        {
+            "strength" => (row.ForceScoreMin, row.ForceScoreMax),
+            "balance"  => (row.BalanceScoreMin, row.BalanceScoreMax),
+            _           => (row.GoalScoreMin, row.GoalScoreMax)
+        });
+
+        _exercisePickerScoreMin = 1m;
+        _exercisePickerScoreMax = 10m;
+        _exercisePickerDifficultySort = "none";
+        _exercisePickerDetailsExerciseId = null;
+
+        var (effectiveScoreMin, effectiveScoreMax) = GetEffectivePickerFilter();
+        _exercisePickerOptions = categoryId > 0
+            ? ApplyDifficultySort(
+                await ExerciseService.GetExercisesAsync(categoryId, scoreMin: effectiveScoreMin, scoreMax: effectiveScoreMax),
+                _exercisePickerDifficultySort).ToList()
+            : [];
+
+        _showExercisePickerModal = true;
+    }
+
+    private async Task RefreshPickerAsync()
+    {
+        if (_exercisePickerCategoryId == 0) return;
+        var (effectiveScoreMin, effectiveScoreMax) = GetEffectivePickerFilter();
+        _exercisePickerOptions = ApplyDifficultySort(
+            await ExerciseService.GetExercisesAsync(
+                _exercisePickerCategoryId,
+                scoreMin: effectiveScoreMin,
+                scoreMax: effectiveScoreMax),
+            _exercisePickerDifficultySort).ToList();
+        StateHasChanged();
+    }
+
+    private async Task TogglePickerDifficultySort()
+    {
+        _exercisePickerDifficultySort = _exercisePickerDifficultySort switch
+        {
+            "none" => "asc",
+            "asc" => "desc",
+            _ => "none"
+        };
+
+        await RefreshPickerAsync();
+    }
+
+    private void ToggleExerciseDetails(int exerciseId)
+    {
+        _exercisePickerDetailsExerciseId = _exercisePickerDetailsExerciseId == exerciseId
+            ? null
+            : exerciseId;
+    }
+
+    private async Task OnPickerScoreMinChanged(ChangeEventArgs e)
+    {
+        _exercisePickerScoreMin = decimal.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Any,
+            System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : null;
+        await RefreshPickerAsync();
+    }
+
+    private async Task OnPickerScoreMaxChanged(ChangeEventArgs e)
+    {
+        _exercisePickerScoreMax = decimal.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Any,
+            System.Globalization.CultureInfo.InvariantCulture, out var v) ? v : null;
+        await RefreshPickerAsync();
+    }
+
+    private async Task ClearPickerScoreFilter()
+    {
+        _exercisePickerScoreMin = 1m;
+        _exercisePickerScoreMax = 10m;
+        await RefreshPickerAsync();
+    }
+
+    private async Task ApplyAiHintToFilter()
+    {
+        if (!_exercisePickerAiScoreMin.HasValue || !_exercisePickerAiScoreMax.HasValue)
+        {
+            return;
+        }
+
+        _exercisePickerScoreMin = _exercisePickerAiScoreMin;
+        _exercisePickerScoreMax = _exercisePickerAiScoreMax;
+        await RefreshPickerAsync();
+    }
+
+    private (decimal? scoreMin, decimal? scoreMax) GetEffectivePickerFilter()
+    {
+        var scoreMin = _exercisePickerScoreMin;
+        var scoreMax = _exercisePickerScoreMax;
+
+        if (scoreMin.HasValue && scoreMin <= 1m)
+        {
+            scoreMin = null;
+        }
+
+        if (scoreMax.HasValue && scoreMax >= 10m)
+        {
+            scoreMax = null;
+        }
+
+        return (scoreMin, scoreMax);
+    }
+
+    private static (decimal? scoreMin, decimal? scoreMax) NormalizePickerRange((decimal scoreMin, decimal scoreMax) range)
+    {
+        if (range.scoreMin < 1m || range.scoreMax < 1m || range.scoreMin > 10m || range.scoreMax > 10m || range.scoreMax < range.scoreMin)
+        {
+            return (null, null);
+        }
+
+        return (range.scoreMin, range.scoreMax);
+    }
+
+    private static IEnumerable<Exercise> ApplyDifficultySort(IEnumerable<Exercise> exercises, string sortMode) => sortMode switch
+    {
+        "asc" => exercises
+            .OrderBy(e => !e.DifficultyScore.HasValue)
+            .ThenBy(e => e.DifficultyScore)
+            .ThenBy(e => e.Title),
+        "desc" => exercises
+            .OrderBy(e => !e.DifficultyScore.HasValue)
+            .ThenByDescending(e => e.DifficultyScore)
+            .ThenBy(e => e.Title),
+        _ => exercises
+    };
+
+    private string GetPickerDifficultySortLabel() => _exercisePickerDifficultySort switch
+    {
+        "asc" => "Difficolt\u00e0 \u2191",
+        "desc" => "Difficolt\u00e0 \u2193",
+        _ => "Ordina diff."
+    };
+
+    private string GetPickerDifficultySortTitle() => _exercisePickerDifficultySort switch
+    {
+        "asc" => "Ordinamento per difficolt\u00e0 crescente",
+        "desc" => "Ordinamento per difficolt\u00e0 decrescente",
+        _ => "Ordine standard"
+    };
+
+    private static string PickerDiffClass(decimal score) => score switch
+    {
+        <= 3m  => "low",
+        <= 5m  => "mid",
+        <= 7m  => "high",
+        <= 9m  => "vhigh",
+        _      => "max"
+    };
+
+    private void SelectExerciseForRow(Exercise exercise)
+    {
+        if (_exercisePickerRow is null)
+        {
+            return;
+        }
+
+        switch (_exercisePickerTarget)
+        {
+            case "strength":
+                _exercisePickerRow.StrengthExerciseId = exercise.Id;
+                _exercisePickerRow.StrengthExercise = string.Empty;
+                break;
+            case "balance":
+                _exercisePickerRow.BalanceExerciseId = exercise.Id;
+                _exercisePickerRow.BalanceExercise = string.Empty;
+                break;
+            default:
+                _exercisePickerRow.ObjectiveExerciseId = exercise.Id;
+                _exercisePickerRow.ObjectiveExercise = string.Empty;
+                break;
+        }
+
+        if (_savedPlanEditModal is not null)
+        {
+            _savedPlanEditExercises[exercise.Id] = exercise;
+        }
+
+        if (_publishedPlanEditModal is not null)
+        {
+            _publishedPlanEditExercises[exercise.Id] = exercise;
+        }
+
+        CloseExercisePickerModal();
+        RefreshEditChart();
+    }
+
+    private void CloseExercisePickerModal()
+    {
+        _showExercisePickerModal = false;
+        _exercisePickerRow = null;
+        _exercisePickerTarget = string.Empty;
+        _exercisePickerCategoryId = 0;
+        _exercisePickerTitle = string.Empty;
+        _exercisePickerOptions = [];
+        _exercisePickerDetailsExerciseId = null;
+    }
+
+    private async Task SaveEditedPlanAsync()
+    {
+        if (_savedPlanEditModal is null) return;
+
+        try
+        {
+            var linkedRows = await ProgramExerciseSyncService.LinkRowsAsync(_savedPlanEditRows);
+            _savedPlanEditRows = linkedRows;
+            _savedPlanEditExercises = await LoadExerciseLookupAsync(_savedPlanEditRows);
+            _savedPlanEditChart = TrainingChartBuilder.Build(_savedPlanEditRows);
+
+            var updatedJson = System.Text.Json.JsonSerializer.Serialize(_savedPlanEditRows);
+            await SavedPlanService.UpdateAsync(_savedPlanEditModal.Id, _coachId, updatedJson);
+            _msg = "Programma modificato e salvato.";
+            _ok = true;
+            CloseSavedPlanEditModal();
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _msg = $"Errore durante il salvataggio: {ex.Message}";
+            _ok = false;
+        }
+    }
+
+    private async Task SavePublishedEditedPlanAsync()
+    {
+        if (_publishedPlanEditModal is null) return;
+
+        try
+        {
+            var linkedRows = await ProgramExerciseSyncService.LinkRowsAsync(_publishedPlanEditRows);
+            _publishedPlanEditRows = linkedRows;
+            _publishedPlanEditExercises = await LoadExerciseLookupAsync(_publishedPlanEditRows);
+            _publishedPlanEditChart = TrainingChartBuilder.Build(_publishedPlanEditRows);
+
+            var updatedJson = System.Text.Json.JsonSerializer.Serialize(_publishedPlanEditRows);
+            await PlanService.UpdateAsync(_publishedPlanEditModal.Id, _coachId, updatedJson);
+            _msg = "Programma pubblicato modificato e salvato con successo.";
+            _ok = true;
+            ClosePublishedPlanEditModal();
+            ClosePublishedPlanPreview();
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _msg = $"Errore durante il salvataggio: {ex.Message}";
+            _ok = false;
+        }
+    }
+}

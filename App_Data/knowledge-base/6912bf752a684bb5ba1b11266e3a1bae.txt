@@ -1,0 +1,315 @@
+=========================================
+   COMPENDIO COMPLETO ESERCIZI TIRO CON L'ARCO
+=========================================
+
+1. FORZA E POTENZA (Strength & Power)
+-----------------------------------------
+*Esercizi Specifici (con Arco o Elastico pesante)*
+01. SPT 1 (Endurance): Tenuta statica all'ancoraggio (15-45s), recupero doppio. [FRECCE: 1] [CAT: FORZA]
+   <DESC>Portare l'arco in trazione completa fino all'ancoraggio. Mantenere la struttura solida e la mira nel giallo senza rilasciare. Al termine del tempo, eseguire il let-down (ritorno) controllato. Riposo pari al doppio del tempo di lavoro.</DESC>
+02. SPT 2 (Power): Trazione dinamica, stop 2s all'ancoraggio, ritorno controllato al setup (no rilascio). 10 rep. [FRECCE: 1] [CAT: FORZA]
+   <DESC>Eseguire il ciclo di trazione completo. Fermarsi all'ancoraggio per 2 secondi mantenendo la tensione dorsale. Non rilasciare, ma tornare alla posizione di setup in modo lento. Ripetere 10 volte consecutive.</DESC>
+03. SPT 3 (Flexibility): Trazione continua post-clicker per 10s (espansione estrema). [FRECCE: 1] [CAT: FORZA]
+   <DESC>Arrivare al clicker. Invece di rilasciare allo scatto, continuare a trazionare/espandere oltre il clicker per 10 secondi, portando la scapola verso la colonna vertebrale il più possibile. Let-down finale.</DESC>
+04. SPT 4 (Structure): Trazione dietro la testa (con elastico) per rinforzo romboidi. [FRECCE: 0] [CAT: FORZA]
+   <DESC>Usare un elastico o l'arco (senza freccia e senza scoccare a vuoto). Trazionare portando la mano della corda molto oltre l'ancoraggio, dietro il collo, per massimizzare l'adduzione scapolare.</DESC>
+05. Trazioni rallentate: 10s per arrivare all'ancoraggio, 10s per tornare giù. [FRECCE: 1] [CAT: FORZA]
+   <DESC>Dal setup, impiegare 10 secondi esatti per arrivare al contatto viso. Mantenere 1 secondo. Impiegare 10 secondi per tornare al setup. Focus sulla fluidità del movimento.</DESC>
+06. Reversals: Trazione, mira 5s, let-down lento. Ripetere 10 volte senza pausa. [FRECCE: 1] [CAT: FORZA]
+   <DESC>Trazionare, acquisire la mira per 5 secondi stabilizzando il mirino. Eseguire il let-down. Ripartire immediatamente. Serie continua per aumentare la resistenza specifica.</DESC>
+07. Over-bowing controllato: Pochi tiri con flettenti di libraggio superiore (+2/4 lbs) focus su tecnica. [FRECCE: 6] [CAT: FORZA]
+   <DESC>Utilizzare flettenti più pesanti del normale. Tirare poche frecce concentrandosi esclusivamente sul mantenere la tecnica corretta nonostante il carico extra. Interrompere se la tecnica degrada.</DESC>
+08. Tenuta a braccio teso: Mantenere l'arco sollevato in mira (senza trazionare) per 60s (deltoide). [FRECCE: 0] [CAT: FORZA]
+   <DESC>Sollevare l'arco in posizione di pre-trazione (senza tendere la corda). Mantenere il braccio dell'arco immobile all'altezza del bersaglio per 60 secondi. Rinforza il deltoide anteriore.</DESC>
+09. "Pompaggi" all'ancoraggio: Micro-movimenti di scapola (chiusura/apertura) mantenendo la mira. [FRECCE: 1] [CAT: FORZA]
+   <DESC>All'ancoraggio, eseguire piccoli movimenti di contrazione e rilascio della scapola della corda (pochi millimetri) senza perdere la mira e senza far scattare il clicker.</DESC>
+10. Elastico isometrico: Tenuta massima estensione con elastico loop (30s). [FRECCE: 0] [CAT: FORZA]
+   <DESC>Usare un elastico chiuso ad anello (loop). Simulare la posizione di ancoraggio alla massima estensione possibile e mantenere la tensione isometrica massima per 30 secondi.</DESC>
+11. Trazione esplosiva: Dal setup all'ancoraggio alla massima velocità controllata. [FRECCE: 1] [CAT: FORZA]
+   <DESC>Eseguire la fase di trazione (drawing) il più velocemente possibile mantenendo però il controllo e la linea di forza corretta. Fermarsi bruscamente all'ancoraggio solido.</DESC>
+12. Rilascio passivo: Trazione, ancoraggio, un compagno preme il gomito per forzare l'espansione. [FRECCE: 1] [CAT: FORZA]
+   <DESC>L'arciere arriva all'ancoraggio. Un compagno spinge delicatamente il gomito della corda indietro (in direzione dell'espansione) per insegnare la sensazione di follow-through.</DESC>
+13. Arco + Peso polso: Aggiungere pesi da polso (1kg) sul braccio dell'arco durante la mira. [FRECCE: 3] [CAT: FORZA]
+   <DESC>Indossare una cavigliera/peso sul polso della mano dell'arco. Eseguire normali tiri. Serve a rinforzare la spalla dell'arco e migliorare la stabilità una volta tolto il peso.</DESC>
+14. Arco + Peso gomito: Pesi da polso sul gomito della corda per sentire la gravità. [FRECCE: 3] [CAT: FORZA]
+   <DESC>Applicare un peso sul gomito della corda. Tirare sentendo come il peso aiuta a mantenere il gomito basso (o meglio, in linea) e rilassare il trapezio superiore.</DESC>
+15. Serie piramidali: 10 sec tenuta + 1 tiro, 15s + 1 tiro, 20s + 1 tiro, poi a scendere. [FRECCE: 6] [CAT: FORZA]
+   <DESC>Sequenza continua: Tieni 10s e tira. Tieni 15s e tira. Tieni 20s e tira. Poi 15s e tira, 10s e tira. Gestione dell'acido lattico e della concentrazione sotto sforzo.</DESC>
+
+*Condizionamento Generale (Core & Upper Body)*
+16. Plank classico (45-90s). [FRECCE: 0] [CAT: FORZA]
+   <DESC>Posizione prona su gomiti e punte dei piedi. Corpo rigido come una tavola. Contrarre glutei e addome. Mantenere la linea retta dalla testa ai talloni.</DESC>
+17. Plank laterale destro (30-60s). [FRECCE: 0] [CAT: FORZA]
+   <DESC>Distesi sul fianco destro, sollevare il bacino appoggiandosi su gomito destro e piede destro. Mantenere l'allineamento laterale del corpo.</DESC>
+18. Plank laterale sinistro (30-60s). [FRECCE: 0] [CAT: FORZA]
+   <DESC>Esecuzione speculare al plank laterale destro, appoggiandosi sul fianco sinistro.</DESC>
+19. Plank dinamico (passaggio da gomiti a mani). [FRECCE: 0] [CAT: FORZA]
+   <DESC>Partire in plank sui gomiti. Passare alla posizione di push-up (sulle mani) una mano alla volta e ritornare sui gomiti, mantenendo il bacino fermo.</DESC>
+20. Scapular Push-ups (solo movimento scapole). [FRECCE: 0] [CAT: FORZA]
+   <DESC>In posizione di push-up a braccia tese. Lasciar scendere il torace avvicinando le scapole tra loro, poi spingere il torace in alto allontanando le scapole. I gomiti restano dritti.</DESC>
+21. Push-ups classici o facilitati. [FRECCE: 0] [CAT: FORZA]
+   <DESC>Piegamenti sulle braccia completi. Petto a terra e risalita. Mantenere il core attivo.</DESC>
+22. Rematore con elastico (focus dorsale). [FRECCE: 0] [CAT: FORZA]
+   <DESC>Elastico fissato avanti. Tirare verso il busto simulando un rematore, focalizzandosi sulla chiusura delle scapole e non solo sulle braccia.</DESC>
+23. Rotatori esterni cuffia (elastico leggero, gomito al fianco). [FRECCE: 0] [CAT: FORZA]
+   <DESC>Gomito aderente al fianco a 90°. Ruotare l'avambraccio verso l'esterno contro la resistenza dell'elastico. Fondamentale per la salute della spalla.</DESC>
+24. Rotatori interni cuffia. [FRECCE: 0] [CAT: FORZA]
+   <DESC>Gomito aderente al fianco a 90°. Ruotare l'avambraccio verso l'interno (verso la pancia) contro resistenza.</DESC>
+25. "Y" Raises (alzate braccia a Y proni su panca o terra). [FRECCE: 0] [CAT: FORZA]
+   <DESC>Proni (pancia in giù). Sollevare le braccia tese formando una "Y" con il corpo, attivando i trapezi inferiori.</DESC>
+26. "T" Raises (alzate laterali proni). [FRECCE: 0] [CAT: FORZA]
+   <DESC>Proni. Sollevare le braccia tese lateralmente formando una "T", unendo le scapole.</DESC>
+27. Superman (iperestensione lombare a terra). [FRECCE: 0] [CAT: FORZA]
+   <DESC>Proni. Sollevare contemporaneamente braccia e gambe da terra, inarcando la schiena e contraendo i lombari.</DESC>
+28. Hollow Body Hold (barchetta). [FRECCE: 0] [CAT: FORZA]
+   <DESC>Supini. Sollevare spalle e gambe da terra, mantenendo la zona lombare incollata al pavimento. Corpo a forma di banana.</DESC>
+29. Russian Twist (con palla medica o disco). [FRECCE: 0] [CAT: FORZA]
+   <DESC>Seduti a terra, busto inclinato indietro, piedi sollevati. Ruotare il busto con un peso da destra a sinistra.</DESC>
+30. Affondi frontali (stabilità gambe). [FRECCE: 0] [CAT: FORZA]
+   <DESC>Passo avanti, scendere col ginocchio posteriore quasi a terra. Risalire. Alternare le gambe. Busto eretto.</DESC>
+31. Squat isometrico a muro (Wall sit) 60s. [FRECCE: 0] [CAT: FORZA]
+   <DESC>Schiena appoggiata al muro, gambe piegate a 90° come se si fosse seduti su una sedia invisibile. Tenere la posizione.</DESC>
+32. Deadbug (coordinazione core). [FRECCE: 0] [CAT: FORZA]
+   <DESC>Supini, braccia e gambe in alto. Abbassare braccio destro e gamba sinistra simultaneamente senza inarcare la schiena, poi alternare.</DESC>
+
+2. EQUILIBRIO E STABILITÀ (Balance & Stability)
+-----------------------------------------
+01. Tiro su una gamba (sinistra a terra). [FRECCE: 3] [CAT: EQUILIBRIO]
+   <DESC>Sollevare il piede destro e tirare rimanendo in equilibrio solo sulla gamba sinistra. Rafforza la caviglia e il core.</DESC>
+02. Tiro su una gamba (destra a terra). [FRECCE: 3] [CAT: EQUILIBRIO]
+   <DESC>Sollevare il piede sinistro e tirare rimanendo in equilibrio solo sulla gamba destra.</DESC>
+03. Tiro con piedi uniti (talloni che si toccano). [FRECCE: 3] [CAT: EQUILIBRIO]
+   <DESC>Unire i talloni e le punte dei piedi. Riducendo la base d'appoggio si è costretti a usare il core per non oscillare.</DESC>
+04. Tiro con stance molto aperta (oltre le spalle). [FRECCE: 3] [CAT: EQUILIBRIO]
+   <DESC>Allargare i piedi molto più della larghezza delle spalle. Sentire l'abbassamento del baricentro e la stabilità.</DESC>
+05. Tiro in ginocchio (entrambe le ginocchia). [FRECCE: 3] [CAT: EQUILIBRIO]
+   <DESC>Tirare stando in ginocchio sul terreno. Elimina il contributo delle gambe e isola la parte superiore del corpo.</DESC>
+06. Tiro in ginocchio (tipo "cavaliere servente"). [FRECCE: 3] [CAT: EQUILIBRIO]
+   <DESC>Un ginocchio a terra, l'altro piede piantato avanti. Posizione asimmetrica che richiede stabilità del bacino.</DESC>
+07. Tiro su pedana instabile (cuscino propriocettivo o wobble board). [FRECCE: 3] [CAT: EQUILIBRIO]
+   <DESC>Posizionarsi sopra una tavoletta propriocettiva o cuscini morbidi. Tirare cercando di neutralizzare le oscillazioni dei piedi.</DESC>
+08. Tiro su piano inclinato (se disponibile terreno pallaio). [FRECCE: 3] [CAT: EQUILIBRIO]
+   <DESC>Tirare stando su una pendenza (salita o discesa). Adattare le spalle per mantenere la linea di tiro perpendicolare alla gravità (T-formation).</DESC>
+09. Occhi chiusi: Trazione e ancoraggio (senza tiro) per sentire il baricentro. [FRECCE: 1] [CAT: EQUILIBRIO]
+   <DESC>Senza freccia (o senza rilascio). Chiudere gli occhi, trazionare e sentire se il peso del corpo si sposta sulle punte o sui talloni. Correggere.</DESC>
+10. Blank Bale a occhi chiusi (tiro effettivo 3m). [FRECCE: 3] [CAT: EQUILIBRIO]
+   <DESC>Paglione molto vicino (3m). Chiudere gli occhi, eseguire il tiro focalizzandosi solo sulla sensazione cinestesica del rilascio.</DESC>
+11. Occhi bendati con spotter (tiro 10m). [FRECCE: 3] [CAT: EQUILIBRIO]
+   <DESC>Tirare bendati a 10m. Un assistente garantisce la sicurezza e passa le frecce. Sviluppa fiducia nella propria propriocezione.</DESC>
+12. Tiro seduti su sedia (esclude le gambe, focus addome). [FRECCE: 3] [CAT: EQUILIBRIO]
+   <DESC>Sedersi su una sedia rigida. Tirare mantenendo la schiena dritta senza appoggiarsi allo schienale. Isola i muscoli del torso.</DESC>
+13. Tiro seduti su Swiss Ball (instabilità bacino). [FRECCE: 3] [CAT: EQUILIBRIO]
+   <DESC>Sedersi su una palla da ginnastica (Fitball). Tirare cercando di non rotolare via. Attivazione massiccia del core.</DESC>
+14. Mantenimento mira con spinta esterna (compagno spinge leggermente la spalla). [FRECCE: 1] [CAT: EQUILIBRIO]
+   <DESC>In mira, un compagno applica una leggera pressione irregolare sulla spalla o sul fianco. L'arciere deve resistere e mantenere il mirino nel centro.</DESC>
+15. Mantenimento mira con disturbo visivo (compagno muove mani davanti). [FRECCE: 1] [CAT: EQUILIBRIO]
+   <DESC>In mira, un compagno muove le mani o oggetti colorati nel campo visivo periferico (senza toccare l'arciere) per allenare il focus visivo.</DESC>
+16. Tiro dopo 10 burpees (gestione battito cardiaco e stabilità). [FRECCE: 3] [CAT: EQUILIBRIO]
+   <DESC>Eseguire 10 burpees velocemente, poi immediatamente incoccare e tirare una freccia mentre il battito è alto e il respiro affannoso.</DESC>
+17. Tiro dopo scatto 50 metri. [FRECCE: 3] [CAT: EQUILIBRIO]
+   <DESC>Correre 50 metri, tornare alla linea di tiro e scoccare entro 10 secondi dall'arrivo.</DESC>
+18. Tiro con pesi alle caviglie. [FRECCE: 3] [CAT: EQUILIBRIO]
+   <DESC>Indossare cavigliere pesanti. Aumenta la percezione del radicamento al terreno (grounding).</DESC>
+19. Yoga Tree Pose (senza arco) per propriocezione. [FRECCE: 0] [CAT: EQUILIBRIO]
+   <DESC>Posizione dell'albero yoga: in piedi su una gamba, l'altro piede appoggiato all'interno coscia. Mani giunte o in alto. Tenere 1 minuto.</DESC>
+20. Single Leg Deadlift (senza arco) per catena posteriore. [FRECCE: 0] [CAT: EQUILIBRIO]
+   <DESC>Stacco rumeno su una gamba sola. Scendere col busto in avanti sollevando la gamba posteriore tesa. Rinforza equilibrio e bicipiti femorali.</DESC>
+21. Camminata su linea retta (tacco-punta) visualizzando il tiro. [FRECCE: 0] [CAT: EQUILIBRIO]
+   <DESC>Camminare su una linea sottile mettendo il tallone a contatto con la punta del piede precedente, visualizzando la sequenza di tiro ad occhi aperti.</DESC>
+22. Tiro con una scarpa sola (crea dislivello bacino). [FRECCE: 3] [CAT: EQUILIBRIO]
+   <DESC>Togliere una scarpa. Tirare gestendo il dislivello artificiale delle anche. Alternare piede.</DESC>
+23. Tiro su terreno sabbioso o ghiaia instabile. [FRECCE: 3] [CAT: EQUILIBRIO]
+   <DESC>Tirare stando su una superficie che cede (sabbia o ghiaia profonda). Obbliga a cercare stabilità attiva.</DESC>
+24. Stance "chiusa" esagerata. [FRECCE: 3] [CAT: EQUILIBRIO]
+   <DESC>Piede destro molto indietro rispetto al sinistro (per destri). Il bacino è ruotato via dal bersaglio. Provare a tirare ruotando il busto.</DESC>
+25. Stance "aperta" esagerata. [FRECCE: 3] [CAT: EQUILIBRIO]
+   <DESC>Piede destro molto avanti, bacino rivolto quasi frontale al bersaglio. Verificare l'impatto sull'allineamento delle spalle.</DESC>
+26. Rotazione busto 180°: Piedi fermi, torsione solo busto, trazione (senza tiro). [FRECCE: 0] [CAT: EQUILIBRIO]
+   <DESC>Senza arco (o con elastico). Piedi fissi, ruotare il busto completamente a destra e poi a sinistra mantenendo le anche ferme. Mobilità toracica.</DESC>
+27. Tiro alternato: Una freccia in piedi, una in ginocchio. [FRECCE: 6] [CAT: EQUILIBRIO]
+   <DESC>Tirare una freccia standard, poi mettersi in ginocchio e tirarne una, poi rialzarsi. Allena il cambio di assetto.</DESC>
+28. Stabilizzazione mirino: Disegnare un '8' col mirino e fermarsi al centro. [FRECCE: 1] [CAT: EQUILIBRIO]
+   <DESC>In mira, muovere intenzionalmente il mirino disegnando un "8" ampio, poi ridurlo progressivamente fino a fermarsi nel centro.</DESC>
+29. Stabilizzazione mirino: Disegnare un quadrato col mirino. [FRECCE: 1] [CAT: EQUILIBRIO]
+   <DESC>In mira, tracciare il perimetro del bersaglio, poi tagliare le diagonali e fermarsi al centro.</DESC>
+30. Hold del mirino fuori centro: Tenere nel rosso a ore 12, poi centro. [FRECCE: 1] [CAT: EQUILIBRIO]
+   <DESC>Mirare intenzionalmente nel rosso in alto (ore 12). Tenere 3 secondi. Scendere nel giallo controllando il movimento e scoccare (o let-down).</DESC>
+
+3. COORDINAZIONE E TECNICA FINA (Coordination)
+-----------------------------------------
+01. Ritmo metronomo: Tirare una freccia ogni 45s esatti. [FRECCE: 6] [CAT: COORDINAZIONE]
+   <DESC>Usare un timer. Ogni 45 secondi suona un beep e si deve scoccare. Allena la gestione del tempo di gara e il ritmo di volée.</DESC>
+02. Clicker drill 1: Trazionare, far scattare, non rilasciare, tornare giù. [FRECCE: 1] [CAT: COORDINAZIONE]
+   <DESC>Arrivare al clicker, espandere fino a farlo scattare. Appena suona, fermarsi, NON rilasciare, e tornare giù. Disinnesca il riflesso automatico incondizionato.</DESC>
+03. Clicker drill 2: Scattare e rilasciare entro 0.5s dal click. [FRECCE: 3] [CAT: COORDINAZIONE]
+   <DESC>Allenare la reattività. Il tempo tra il "click" acustico e il rilascio della corda deve essere minimo e fluido.</DESC>
+04. Tiro a "specchio": Guardarsi in uno specchio (o video selfie) mentre si tira (paglione vuoto). [FRECCE: 3] [CAT: COORDINAZIONE]
+   <DESC>Tirare a 3 metri guardando la propria immagine riflessa per controllare l'allineamento delle spalle e la testa.</DESC>
+05. Respirazione quadrata: Inspira 4s, Traziona 4s, Mira 4s, Rilascia. [FRECCE: 3] [CAT: COORDINAZIONE]
+   <DESC>Sincronizzare il respiro col gesto. Inspirare nel setup, trattenere o espirare lentamente in trazione (secondo tecnica), apnea in mira.</DESC>
+06. Follow-through statue: Rimanere immobili 3s dopo il rilascio. [FRECCE: 3] [CAT: COORDINAZIONE]
+   <DESC>Dopo che la freccia è partita, mantenere la posizione finale (mano arco alta, mano corda dietro il collo) immobile come una statua per 3 secondi completi.</DESC>
+07. Controllo mano arco: Rilascio mantenendo la mano arco aperta senza stringere la dragona. [FRECCE: 3] [CAT: COORDINAZIONE]
+   <DESC>Focus sulla mano sinistra. Al rilascio, le dita devono rimanere rilassate e aperte, fidandosi della dragona, senza "afferrare" l'arco.</DESC>
+08. Grip check: Un compagno controlla che le nocche siano a 45° prima di ogni tiro. [FRECCE: 3] [CAT: COORDINAZIONE]
+   <DESC>Prima di alzare l'arco, fermarsi e far verificare al coach/compagno che la posizione della mano nella grip sia corretta (nocche a 45 gradi).</DESC>
+09. Caricamento sequenziale: Focus solo su spalla arco -> poi spalla corda -> poi scapola. [FRECCE: 3] [CAT: COORDINAZIONE]
+   <DESC>Dividere mentalmente il tiro in step. "Piazzo spalla avanti". "Piazzo spalla dietro". "Chiudo scapola". Eseguire a scatti mentali.</DESC>
+10. Tiro "Slow Motion": Eseguire il gesto al 50% della velocità normale (paglione vuoto). [FRECCE: 1] [CAT: COORDINAZIONE]
+   <DESC>Eseguire l'intera sequenza di tiro al rallentatore. Rende evidenti eventuali strappi o movimenti parassiti.</DESC>
+11. Nocking rapido: Inoccare e tirare il più velocemente possibile (senza perdere tecnica). [FRECCE: 6] [CAT: COORDINAZIONE]
+   <DESC>Cronometrare quanto tempo serve per tirare 3 frecce. Utile per gestire emergenze di tempo in gara.</DESC>
+12. Tiro con elastico + Visualizzazione target reale. [FRECCE: 0] [CAT: COORDINAZIONE]
+   <DESC>Usare l'elastico ma guardare un bersaglio reale a 70m. Immaginare la parabola della freccia.</DESC>
+13. Cambio focus: Focalizzare sguardo lontano, poi mirino, poi lontano. [FRECCE: 0] [CAT: COORDINAZIONE]
+   <DESC>Esercizio per l'occhio. Guardare il bersaglio, poi mettere a fuoco la diottra/pin, poi di nuovo il bersaglio. Ripetere velocemente.</DESC>
+14. Rilascio "Sorpresa": Tirare bendati concentrandosi solo sul "crack" del clicker. [FRECCE: 3] [CAT: COORDINAZIONE]
+   <DESC>Eliminare la vista. Concentrarsi solo sul suono del clicker e lasciare che le dita si aprano automaticamente al suono.</DESC>
+15. Nocking "Blind": Inoccare la freccia senza guardare la corda. [FRECCE: 3] [CAT: COORDINAZIONE]
+   <DESC>Imparare a incoccare la freccia usando solo il tatto, tenendo lo sguardo sempre sul bersaglio (o coach).</DESC>
+16. Analisi errore: Dichiarare dove è andata la freccia prima di guardare col binocolo. [FRECCE: 3] [CAT: COORDINAZIONE]
+   <DESC>Appena scoccato, dire ad alta voce "Ore 3, rosso" basandosi solo sulla sensazione del tiro. Poi verificare. Sviluppa autoconsapevolezza.</DESC>
+17. Video delay: Tirare e correre a vedere il video replay (tablet con app delay). [FRECCE: 3] [CAT: COORDINAZIONE]
+   <DESC>Usare un tablet con app "Video Delay" impostata a 15s. Tirare, posare l'arco e guardare subito il proprio tiro sullo schermo.</DESC>
+18. MIMICA: Eseguire il gesto perfetto senza arco in mano. [FRECCE: 0] [CAT: COORDINAZIONE]
+   <DESC>Davanti allo specchio, mimare il tiro senza attrezzi. Permette di correggere la postura senza lo sforzo del libraggio.</DESC>
+19. Visualizzazione 1ª persona: Chiudere occhi e vedersi tirare da dentro. [FRECCE: 0] [CAT: COORDINAZIONE]
+   <DESC>Mental training. Chiudere gli occhi e immaginare di tirare vedendo ciò che vedono i propri occhi (mirino, corda, bersaglio).</DESC>
+20. Visualizzazione 3ª persona: Chiudere occhi e vedersi tirare da fuori. [FRECCE: 0] [CAT: COORDINAZIONE]
+   <DESC>Mental training. Immaginarsi come se ci si guardasse in TV o da dietro. Vedere la propria schiena e la postura perfetta.</DESC>
+21. Tiro con cordino di sicurezza (per chi ha target panic). [FRECCE: 0] [CAT: COORDINAZIONE]
+   <DESC>Usare un cordino (Formaster) che impedisce all'arco di partire a vuoto, ma permette di rilasciare la corda senza freccia. Per risolvere il panico del giallo.</DESC>
+22. Ingresso nel mirino dall'alto: Obbligare l'entrata nel giallo da ore 12. [FRECCE: 3] [CAT: COORDINAZIONE]
+   <DESC>Alzare l'arco puntando alto. Scendere verticalmente nel giallo ed eseguire il tiro. Evita di "risalire" dal basso.</DESC>
+23. Ingresso nel mirino dal basso. [FRECCE: 3] [CAT: COORDINAZIONE]
+   <DESC>Alzare l'arco puntando basso (nel blu/nero a ore 6). Risalire nel giallo e tirare. Alternativa tecnica.</DESC>
+24. Esercizio del bicchiere: Tenere un bicchiere d'acqua sulla mano dell'arco (simulazione stabilità). [FRECCE: 0] [CAT: COORDINAZIONE]
+   <DESC>Con arco a riposo o un peso, tenere un bicchiere pieno d'acqua sulla mano dell'arco estesa. Cercare di non versarlo.</DESC>
+25. "Touch" del viso: Sentire contatto corda-naso/mento in modo esagerato. [FRECCE: 3] [CAT: COORDINAZIONE]
+   <DESC>Focalizzarsi sulla pressione della corda contro il naso e il mento. Deve essere consistente a ogni tiro.</DESC>
+26. Gomito alto: Esagerare l'altezza gomito trazione e correggere. [FRECCE: 1] [CAT: COORDINAZIONE]
+   <DESC>Trazionare tenendo il gomito volutamente troppo alto. Poi abbassarlo nella linea corretta e tirare. Serve a sentire la differenza.</DESC>
+27. Scapola attiva: Compagno tocca la scapola destra per attivare connessione mentale. [FRECCE: 3] [CAT: COORDINAZIONE]
+   <DESC>Un compagno tocca con un dito la scapola della corda durante la trazione per aiutare l'arciere a focalizzare l'attivazione muscolare in quel punto.</DESC>
+28. Rilascio sulla spalla: La mano della corda deve toccare la spalla posteriore dopo il rilascio. [FRECCE: 3] [CAT: COORDINAZIONE]
+   <DESC>Forzare un follow-through ampio in cui la mano, dopo il rilascio, spazzola il collo e tocca la spalla posteriore.</DESC>
+29. Tiro senza mirino (Barebow style) con arco olimpico a 5m. [FRECCE: 3] [CAT: COORDINAZIONE]
+   <DESC>Togliere il mirino. Tirare a sensazione (gap shooting) a breve distanza. Aiuta a riscoprire la naturalezza del gesto.</DESC>
+30. Verifica allineamento corda: Controllare blur della corda a ogni tiro. [FRECCE: 3] [CAT: COORDINAZIONE]
+   <DESC>Prima di lasciare, controllare consapevolmente dove si trova l'ombra (blur) della corda rispetto al mirino.</DESC>
+
+4. GIOCHI E OBIETTIVI (50 Esercizi Gamificati)
+-----------------------------------------
+01. 720 Round (Simulazione gara completa). [FRECCE: 72] [CAT: GIOCHI]
+   <DESC>Tirare 72 frecce totali alla distanza olimpica (70m). Due sessioni da 36 frecce. Volée da 6 frecce in 4 minuti.</DESC>
+02. 36 Frecce Score (Metà gara). [FRECCE: 36] [CAT: GIOCHI]
+   <DESC>Mezza gara standard. Utile per verificare lo stato di forma senza l'affaticamento delle 72 frecce.</DESC>
+03. Gold Game: Conta solo il 9 e il 10. Il resto è 0. [FRECCE: 6] [CAT: GIOCHI]
+   <DESC>Tirare una volée. Sommare solo i punti fatti nel giallo (9 e 10). Rosso e blu valgono zero. Allena la precisione estrema.</DESC>
+04. Elimination: Tira una freccia. Se è <8 sei fuori. [FRECCE: 1] [CAT: GIOCHI]
+   <DESC>Gioco a eliminazione. Si tira una freccia alla volta. Chi non raggiunge il punteggio minimo (es. 8) viene eliminato dal gioco.</DESC>
+05. Somma 21: Devi fare esattamente 21 punti con 3 frecce. Se sballi, torni a 0. [FRECCE: 3] [CAT: GIOCHI]
+   <DESC>Obiettivo aritmetico. Devi ottenere esattamente 21 (es. 7-7-7 o 10-6-5). Se fai 22 o più, il punteggio si azzera.</DESC>
+06. Blackjack: Arrivare il più vicino a 21 senza superarlo. [FRECCE: 3] [CAT: GIOCHI]
+   <DESC>Simile a Somma 21, ma vince chi si avvicina di più senza sballare. Allena la strategia di tiro (mirare al 6 se serve).</DESC>
+07. Battaglia Navale: Disegnare griglia su carta, colpire coordinate. [FRECCE: 3] [CAT: GIOCHI]
+   <DESC>Applicare un foglio con griglia A-L / 1-10 sul paglione. Dichiarare "B4" e cercare di colpirlo.</DESC>
+08. Tic-Tac-Toe (Tris): Disegnare griglia, fare tris contro un compagno. [FRECCE: 3] [CAT: GIOCHI]
+   <DESC>Griglia 3x3 sul paglione. Un arciere è X, l'altro è O. A turno si tira per conquistare una casella.</DESC>
+09. Il Settebello: Colpire solo il 7. Altri punti non contano. [FRECCE: 6] [CAT: GIOCHI]
+   <DESC>Si mira intenzionalmente all'anello del 7 (rosso esterno). Sviluppa la capacità di mirare "off-center".</DESC>
+10. Traffic Light: 1ª freccia Rosso, 2ª Giallo, 3ª Blu. Sequenza obbligata. [FRECCE: 3] [CAT: GIOCHI]
+   <DESC>Controllo totale. Bisogna colpire i colori nell'ordine dichiarato. Se si sbaglia sequenza, 0 punti.</DESC>
+11. Salva la Regina: Giallo = Salva, Rosso = Ferita, Blu = Morta (game over). [FRECCE: 3] [CAT: GIOCHI]
+   <DESC>Gioco di pressione. Il giallo mantiene in vita, il blu elimina immediatamente dal gioco.</DESC>
+12. Poker: Carte da gioco sul paglione. Colpisci per fare la mano migliore. [FRECCE: 5] [CAT: GIOCHI]
+   <DESC>Attaccare carte da gioco sparse. Tirare 5 frecce per comporre la mano migliore (Poker, Full, Scala).</DESC>
+13. Freccette: Disegnare spicchi con punteggi stile Darts. [FRECCE: 3] [CAT: GIOCHI]
+   <DESC>Usare un bersaglio stile Freccette. Regole classiche (es. 301 a scalare).</DESC>
+14. Golf Archery: Par 3/4/5 in base alla zona colpita (Giallo=Hole in one). [FRECCE: 3] [CAT: GIOCHI]
+   <DESC>Ogni volée è una "buca". Giallo = 1 colpo, Rosso = 2 colpi, ecc. Vince chi ha il punteggio più basso dopo 9 buche.</DESC>
+15. Vola via: Se colpisci il giallo, passi alla distanza successiva (+5m). [FRECCE: 3] [CAT: GIOCHI]
+   <DESC>Partenza da 10m. Se fai giallo (o 3 gialli), arretri di 5 metri. Vedi fin dove arrivi.</DESC>
+16. Torna indietro: Se colpisci fuori dal rosso, torni indietro di 5m. [FRECCE: 3] [CAT: GIOCHI]
+   <DESC>Variante punitiva. Si tira dalla distanza massima. Un errore grave costringe ad avvicinarsi per correggere la tecnica.</DESC>
+17. Split the Arrow (Simulato): Cerca di raggruppare così stretto da toccare le alette. [FRECCE: 3] [CAT: GIOCHI]
+   <DESC>Obiettivo è solo la rosata (grouping). Le frecce devono toccarsi tra loro sul paglione, indipendentemente dal punteggio.</DESC>
+18. Orologio: Colpire ore 12, ore 3, ore 6, ore 9 nelle zone di punteggio. [FRECCE: 4] [CAT: GIOCHI]
+   <DESC>Tirare 4 frecce cercando di disporle a croce intorno al centro.</DESC>
+19. Il Cecchino: Un solo tiro a freddo. Deve essere 10. [FRECCE: 1] [CAT: GIOCHI]
+   <DESC>Senza riscaldamento, o dopo una lunga pausa. Una sola freccia. Deve essere un 10 (o un 9). Simulazione shoot-off.</DESC>
+20. 10 di fila: Non smetti finché non fai tre 10 consecutivi. [FRECCE: 3] [CAT: GIOCHI]
+   <DESC>Drill di volume e consistenza. L'allenamento finisce solo quando si ottiene la sequenza perfetta.</DESC>
+21. Worst Arrow: Su 3 frecce, conta solo la peggiore. [FRECCE: 3] [CAT: GIOCHI]
+   <DESC>In una volée di 3, il punteggio è dato dalla freccia più bassa. (Es. 10-10-6 = 6 punti). Insegna a non sprecare frecce.</DESC>
+22. Best Arrow: Su 3 frecce, conta solo la migliore. [FRECCE: 3] [CAT: GIOCHI]
+   <DESC>Conta solo la freccia migliore. Utile per gratificazione e ricerca del "tiro perfetto".</DESC>
+23. Team Challenge: Somma punteggi squadra. Chi perde fa flessioni. [FRECCE: 3] [CAT: GIOCHI]
+   <DESC>Gara a squadre. Somma dei punti della volée. La squadra perdente paga pegno fisico.</DESC>
+24. Staffetta: Tiri, corri al paglione, torni, tocca al compagno. [FRECCE: 3] [CAT: GIOCHI]
+   <DESC>Cardio Archery. Si tira, si corre a recuperare le frecce, si torna di corsa. Vince chi finisce prima le volée stabilite.</DESC>
+25. Balloon Pop: Scoppiare palloncini attaccati al paglione. [FRECCE: 1] [CAT: GIOCHI]
+   <DESC>Feedback immediato e soddisfacente. Gonfiare piccoli palloncini e attaccarli al bersaglio.</DESC>
+26. Piatto di carta: Colpire un piattino da caffè da 30m. [FRECCE: 3] [CAT: GIOCHI]
+   <DESC>Usare un bersaglio molto piccolo su sfondo vuoto. Focus totale.</DESC>
+27. Mosca Cieca: Bendato a 5m, il compagno ti guida "su/giù/dx/sx" a voce. [FRECCE: 1] [CAT: GIOCHI]
+   <DESC>Tiro bendato. Un compagno da dietro dà le coordinate vocali per mirare. Fiducia nel partner.</DESC>
+28. Shangai: Bastoncini colorati sul paglione, colpire senza toccarne altri. [FRECCE: 3] [CAT: GIOCHI]
+   <DESC>Disegnare o attaccare linee colorate intrecciate. Colpire un colore senza toccare gli altri.</DESC>
+29. Colore vietato: Scegli un colore (es. Nero). Se lo colpisci -10 punti. [FRECCE: 3] [CAT: GIOCHI]
+   <DESC>Punteggio normale, ma una zona è "minata". Se colpita, penalità pesante.</DESC>
+30. Progressivo: 1ª volée > 24, 2ª > 25, 3ª > 26... [FRECCE: 3] [CAT: GIOCHI]
+   <DESC>Ogni volée deve superare un punteggio minimo che cresce di un punto ogni volta. Se fallisci, ricominci.</DESC>
+31. Match Play simulato: Scontri diretti a Set System. [FRECCE: 3] [CAT: GIOCHI]
+   <DESC>Simulazione scontro diretto. 3 frecce. Chi fa più punti prende 2 set point. Vince chi arriva a 6.</DESC>
+32. Shoot-off drill: Solo una freccia. Chi fa più punti vince. Distanza dal centro vince in caso di parità. [FRECCE: 1] [CAT: GIOCHI]
+   <DESC>Simulazione spareggio. Una sola freccia secca. Misurare la distanza dal centro (X) in caso di pari punti.</DESC>
+33. Sinistra-Destra: Alternare colpi a sinistra e destra del centro. [FRECCE: 2] [CAT: GIOCHI]
+   <DESC>Una freccia nel rosso a sinistra, una nel rosso a destra. Controllo laterale.</DESC>
+34. Linea verticale: Cercare di mettere 3 frecce sulla stessa linea verticale. [FRECCE: 3] [CAT: GIOCHI]
+   <DESC>Il punteggio non conta, conta l'allineamento verticale delle frecce (stesso errore laterale).</DESC>
+35. Linea orizzontale: Cercare di mettere 3 frecce sulla stessa linea orizzontale. [FRECCE: 3] [CAT: GIOCHI]
+   <DESC>Cercare di mettere le frecce alla stessa altezza.</DESC>
+36. Call the shot: Dichiara "10", "9 alto", etc. *mentre* scocchi. [FRECCE: 3] [CAT: GIOCHI]
+   <DESC>Dichiarazione simultanea al rilascio. Allena la percezione dell'errore in tempo reale.</DESC>
+37. Guess the score: Tira 3 frecce, indovina il punteggio totale prima di usare il binocolo. [FRECCE: 3] [CAT: GIOCHI]
+   <DESC>Sviluppa la capacità di sapere dove è andata la freccia basandosi sul feeling del tiro.</DESC>
+38. Rumore molesto: Compagni fanno rumore/disturbo mentre tiri per allenare focus. [FRECCE: 3] [CAT: GIOCHI]
+   <DESC>Tirare mentre gli altri parlano, ridono o fanno rumore (in sicurezza). Allena l'isolamento mentale.</DESC>
+39. Last Man Standing: Tutti tirano. Il punteggio più basso esce a ogni freccia. [FRECCE: 1] [CAT: GIOCHI]
+   <DESC>Gruppo in linea. Tutti tirano una freccia. Chi fa meno punti esce. Si continua finché ne resta uno.</DESC>
+40. Walk-back Tuning Game: Tira a 10m, 20m, 30m, 40m mirando sempre allo stesso punto. [FRECCE: 4] [CAT: GIOCHI]
+   <DESC>Mirare sempre nel centro, ma arretrare di 10m a ogni freccia. Osservare la caduta della freccia (o spostamento laterale).</DESC>
+41. French Tuning Game: Tira su riga verticale. [FRECCE: 3] [CAT: GIOCHI]
+   <DESC>Tirare a diverse distanze su una riga verticale per verificare il center-shot dell'arco.</DESC>
+42. "Aste": Tira su un'asta di freccia rotta piantata nel paglione. [FRECCE: 1] [CAT: GIOCHI]
+   <DESC>Piantare una vecchia asta nel paglione orizzontalmente. Cercare di colpirla o "tubarla". Bersaglio piccolissimo.</DESC>
+43. Bicolore: Tira solo su bersagli a due colori (es. Hit/Miss). [FRECCE: 3] [CAT: GIOCHI]
+   <DESC>Bersaglio diviso a metà. Una parte è buona, l'altra è zero.</DESC>
+44. Countdown: Hai 10 secondi per tirare. Se tardi, 0 punti. [FRECCE: 1] [CAT: GIOCHI]
+   <DESC>Gestione ansia da tempo. Un compagno conta alla rovescia da 10. Bisogna tirare prima dello zero.</DESC>
+45. Speed Shooting: Quante frecce valide riesci a tirare in 2 minuti? [FRECCE: 12] [CAT: GIOCHI]
+   <DESC>Volume ad alta intensità. Tirare il massimo numero di frecce che atterrano nel rosso/giallo in 2 minuti.</DESC>
+46. Punteggio inverso: 10 vale 1, 1 vale 10 (allena a mirare fuori centro). [FRECCE: 3] [CAT: GIOCHI]
+   <DESC>Obbliga a mirare nel bianco (anelli esterni) con la stessa concentrazione del centro.</DESC>
+47. La scommessa: Scommetti quante frecce metterai nel giallo. Penitenza se sbagli. [FRECCE: 6] [CAT: GIOCHI]
+   <DESC>Dichiarazione d'intenti. "Ne metto 4 su 6". Se non ci riesci, paghi pegno. Aumenta la pressione artificiale.</DESC>
+48. Bersaglio Mobile (Simulato): Sposta il mirino costantemente e tira "al volo" nel centro. [FRECCE: 1] [CAT: GIOCHI]
+   <DESC>Tenere il mirino in movimento e scoccare "al volo" quando passa sul giallo. Allena il timing dinamico.</DESC>
+49. Bingo: Griglia con numeri casuali. Chi fa cinquina vince. [FRECCE: 5] [CAT: GIOCHI]
+   <DESC>Bersaglio con numeri a caso. Il coach chiama i numeri estratti, l'arciere deve colpirli.</DESC>
+50. 1440 Round parziale: 6 frecce a 70, 60, 50, 30 metri. [FRECCE: 24] [CAT: GIOCHI]
+   <DESC>Un assaggio del vecchio formato FITA round. 6 frecce per ogni distanza classica (Uomini: 90,70,50,30 - Donne: 70,60,50,30).</DESC>
+
+5. MENTAL TRAINING E ROUTINE
+-----------------------------------------
+- Respirazione tattica: 4s in, 4s hold, 4s out, 4s hold. [FRECCE: 0] [CAT: MENTAL]
+   <DESC>Box Breathing. Tecnica per abbassare il battito cardiaco tra una volée e l'altra o in momenti di stress.</DESC>
+- Parola chiave: Associare una parola (es. "Forza", "Centro") al momento del clicker. [FRECCE: 0] [CAT: MENTAL]
+   <DESC>Ancoraggio mentale (NLP). Ripetere mentalmente una parola positiva nel momento esatto dell'espansione finale per innescare fiducia.</DESC>
+- Reset: Routine per cancellare un brutto tiro (es. slacciare dragona, bere). [FRECCE: 0] [CAT: MENTAL]
+   <DESC>Definire un'azione fisica (es. slacciare la dragona, fare un passo indietro) che simboleggia "cancellare" l'errore precedente.</DESC>
+- Diario di bordo: Scrivere sensazioni dopo ogni allenamento (non solo punteggi). [FRECCE: 0] [CAT: MENTAL]
+   <DESC>Tenere un quaderno dove annotare non i punti, ma le sensazioni muscolari, i pensieri e le condizioni meteo/luce.</DESC>
+- Visualizzazione guidata pre-gara. [FRECCE: 0] [CAT: MENTAL]
+   <DESC>Prima della competizione, sedersi e visualizzare l'intero svolgimento della gara, dagli imprevisti (pioggia, rotture) al podio.</DESC>

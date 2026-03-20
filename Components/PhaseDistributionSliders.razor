@@ -1,0 +1,191 @@
+@* Slider verticali per ripartizione percentuale su 3 fasi di allenamento.
+   Ogni colonna mostra una barra colorata in 3 segmenti (Forza / Equilibrio / Obiettivo).
+   Due maniglie trasparenti sovrapposti controllano i due confini.
+   Le linee SVG collegano visivamente i confini tra le 3 colonne. *@
+
+<div class="pds-root">
+
+    @* SVG delle linee di collegamento: si estende sull'area delle colonne *@
+    <svg class="pds-svg" viewBox="0 0 100 260" preserveAspectRatio="none" aria-hidden="true">
+        <polyline class="pds-line pds-line-force"   points="@ForceLinePoints" />
+        <polyline class="pds-line pds-line-balance" points="@BalanceLinePoints" />
+    </svg>
+
+    <div class="pds-columns">
+        @foreach (var ph in _phases)
+        {
+            <div class="pds-column">
+                <span class="pds-label-top">@ph.Label</span>
+
+                 <div class="pds-track-wrap"
+                     @onpointermove="e => OnTrackPointerMove(ph, e)"
+                     @onpointerup="OnPointerStop"
+                     @onpointercancel="OnPointerStop"
+                     @onpointerleave="OnPointerStop">
+
+                    @* Barra colorata: 3 segmenti flex che riempiono il 100% *@
+                    <div class="pds-segments">
+                        <div class="pds-seg pds-seg-force"   style="flex:@ph.Force"></div>
+                        <div class="pds-seg pds-seg-balance" style="flex:@ph.Balance"></div>
+                        <div class="pds-seg pds-seg-obj"     style="flex:@ph.Objective"></div>
+                    </div>
+
+                            @* Marker visuali delle due maniglie (drag-only) *@
+                            <button type="button"
+                                class="pds-handle"
+                                style="top:calc(@ph.Force% - 6px)"
+                                @onpointerdown="() => OnPointerStart(ph, DragHandle.Upper)"
+                                @onpointerdown:preventDefault="true"
+                                aria-label="Regola confine Forza-Equilibrio"></button>
+
+                            <button type="button"
+                                class="pds-handle pds-handle-lower"
+                                style="top:calc(@ph.LowerBoundary% - 6px)"
+                                @onpointerdown="() => OnPointerStart(ph, DragHandle.Lower)"
+                                @onpointerdown:preventDefault="true"
+                                aria-label="Regola confine Equilibrio-Obiettivo"></button>
+
+                </div>
+
+                <div class="pds-values">
+                    <span class="pds-chip pds-chip-force">F @ph.Force%</span>
+                    <span class="pds-chip pds-chip-balance">E @ph.Balance%</span>
+                    <span class="pds-chip pds-chip-obj">O @ph.Objective%</span>
+                </div>
+            </div>
+        }
+    </div>
+
+    <div class="pds-legend">
+        <span class="pds-chip pds-chip-force">Forza</span>
+        <span class="pds-chip pds-chip-balance">Equilibrio</span>
+        <span class="pds-chip pds-chip-obj">Obiettivo</span>
+    </div>
+</div>
+
+@code {
+    [Parameter] public int InitialForce   { get; set; }
+    [Parameter] public int InitialBalance { get; set; }
+    [Parameter] public int CentralForce   { get; set; }
+    [Parameter] public int CentralBalance { get; set; }
+    [Parameter] public int FinalForce     { get; set; }
+    [Parameter] public int FinalBalance   { get; set; }
+
+    [Parameter] public EventCallback<(int F, int E, int O)> OnInitialChanged { get; set; }
+    [Parameter] public EventCallback<(int F, int E, int O)> OnCentralChanged  { get; set; }
+    [Parameter] public EventCallback<(int F, int E, int O)> OnFinalChanged   { get; set; }
+
+    private sealed class PhaseModel
+    {
+        public string Label     { get; init; } = "";
+        public int    Force     { get; set; }
+        public int    LowerBoundary { get; set; }
+        public int    Balance   => Math.Max(0, LowerBoundary - Force);
+        public int    Objective => Math.Max(0, 100 - LowerBoundary);
+        public Func<(int, int, int), Task> NotifyChanged { get; init; } = _ => Task.CompletedTask;
+    }
+
+    private PhaseModel[] _phases = [];
+    private bool _isDragging;
+    private DragHandle _dragHandle;
+    private PhaseModel? _dragPhase;
+
+    private enum DragHandle
+    {
+        Upper,
+        Lower
+    }
+
+    protected override void OnParametersSet()
+    {
+        var initialForce = Clamp(InitialForce);
+        var initialBalance = ClampB(initialForce, InitialBalance);
+
+        var centralForce = Clamp(CentralForce);
+        var centralBalance = ClampB(centralForce, CentralBalance);
+
+        var finalForce = Clamp(FinalForce);
+        var finalBalance = ClampB(finalForce, FinalBalance);
+
+        _phases =
+        [
+            new PhaseModel
+            {
+                Label   = "Iniziale",
+                Force   = initialForce,
+                LowerBoundary = initialForce + initialBalance,
+                NotifyChanged = t => OnInitialChanged.InvokeAsync(t)
+            },
+            new PhaseModel
+            {
+                Label   = "Centrale",
+                Force   = centralForce,
+                LowerBoundary = centralForce + centralBalance,
+                NotifyChanged = t => OnCentralChanged.InvokeAsync(t)
+            },
+            new PhaseModel
+            {
+                Label   = "Finale",
+                Force   = finalForce,
+                LowerBoundary = finalForce + finalBalance,
+                NotifyChanged = t => OnFinalChanged.InvokeAsync(t)
+            }
+        ];
+    }
+
+    private void OnPointerStart(PhaseModel ph, DragHandle handle)
+    {
+        _isDragging = true;
+        _dragHandle = handle;
+        _dragPhase = ph;
+    }
+
+    private void OnPointerStop()
+    {
+        _isDragging = false;
+        _dragPhase = null;
+    }
+
+    // Drag-only: aggiorna il valore solo mentre una maniglia e' in trascinamento.
+    private async Task OnTrackPointerMove(PhaseModel ph, PointerEventArgs e)
+    {
+        if (!_isDragging || _dragPhase is null || !ReferenceEquals(_dragPhase, ph))
+        {
+            return;
+        }
+
+        var y = Math.Clamp(e.OffsetY, 0, TrackH);
+        var pct = (int)Math.Round(y / TrackH * 100, MidpointRounding.AwayFromZero);
+
+        var previousForce = ph.Force;
+        var previousLower = ph.LowerBoundary;
+
+        if (_dragHandle == DragHandle.Upper)
+        {
+            ph.Force = Math.Clamp(pct, 0, ph.LowerBoundary);
+        }
+        else
+        {
+            ph.LowerBoundary = Math.Clamp(pct, ph.Force, 100);
+        }
+
+        if (ph.Force != previousForce || ph.LowerBoundary != previousLower)
+        {
+            await ph.NotifyChanged((ph.Force, ph.Balance, ph.Objective));
+        }
+    }
+
+    // SVG viewBox=300x260, colonne centrate in x=50,150,250
+    private const double TrackH = 260.0;
+
+    private string ForceLinePoints =>
+        string.Join(" ", _phases.Select((p, i) =>
+            $"{16.6667 + i * 33.3333:F4},{p.Force / 100.0 * TrackH:F1}"));
+
+    private string BalanceLinePoints =>
+        string.Join(" ", _phases.Select((p, i) =>
+            $"{16.6667 + i * 33.3333:F4},{p.LowerBoundary / 100.0 * TrackH:F1}"));
+
+    private static int Clamp(int v)         => Math.Clamp(v, 0, 100);
+    private static int ClampB(int f, int b) => Math.Clamp(b, 0, 100 - f);
+}

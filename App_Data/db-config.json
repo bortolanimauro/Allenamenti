@@ -1,0 +1,8 @@
+{
+  "Host": "localhost",
+  "Port": 5432,
+  "DatabaseName": "Allenamenti",
+  "Username": "postgres",
+  "Password": "TestGemini@2024!",
+  "IsComplete": true
+}

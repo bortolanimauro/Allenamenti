@@ -1,0 +1,301 @@
+@page "/admin"
+@rendermode InteractiveServer
+@attribute [Microsoft.AspNetCore.Authorization.Authorize(Roles = "Admin")]
+@using System.Security.Claims
+@using Microsoft.AspNetCore.Identity
+@using TestGemini.Data
+@inject IUserManagementService UserMgmt
+@inject UserManager<ApplicationUser> UserManager
+@inject AuthenticationStateProvider AuthProvider
+
+<PageTitle>Pannello Admin</PageTitle>
+
+<div class="admin-shell">
+    <div class="admin-header">
+        <h1>Pannello Amministratore</h1>
+        <p class="muted">Gestisci utenti, ruoli e accessi al sistema.</p>
+    </div>
+
+    @if (!string.IsNullOrEmpty(_msg))
+    {
+        <div class="alert @(_ok ? "info" : "error")">@_msg</div>
+    }
+
+    <section class="admin-actions-card">
+        <h2>Azioni amministrative</h2>
+        <p class="muted">Apri i moduli dedicati solo quando servono, mantenendo la dashboard pulita.</p>
+        <div class="admin-actions-grid">
+            <button type="button" class="admin-action" @onclick="OpenCreateUserModal">
+                <span class="admin-action-icon" aria-hidden="true">&#10133;</span>
+                <span class="admin-action-kicker">Utenti</span>
+                <strong>Crea utente</strong>
+                <span>Nuovo account con ruoli e stato iniziale.</span>
+            </button>
+            <button type="button" class="admin-action" @onclick="OpenManageUsersModal">
+                <span class="admin-action-icon" aria-hidden="true">&#128737;</span>
+                <span class="admin-action-kicker">Gestione</span>
+                <strong>Gestisci utenti</strong>
+                <span>Ruoli, abilitazione e cancellazione account.</span>
+            </button>
+        </div>
+    </section>
+</div>
+
+@if (_showCreateUserModal)
+{
+    <div class="admin-modal-backdrop" @onclick="CloseCreateUserModal">
+        <div class="admin-modal" @onclick:stopPropagation="true">
+            <div class="admin-modal-head">
+                <h2>Crea utente</h2>
+                <button type="button" class="admin-modal-close" @onclick="CloseCreateUserModal">Chiudi</button>
+            </div>
+
+            <div class="create-grid">
+                <label>
+                    Nome
+                    <input class="create-input" @bind="_newDisplayName" placeholder="Mario Rossi" />
+                </label>
+                <label>
+                    Email
+                    <input class="create-input" @bind="_newEmail" type="email" placeholder="utente@archery.local" />
+                </label>
+                <label>
+                    Password
+                    <input class="create-input" @bind="_newPassword" type="password" placeholder="Password iniziale" />
+                </label>
+                <label class="enabled-toggle">
+                    <input type="checkbox" @bind="_newEnabled" />
+                    <span>Utente abilitato subito</span>
+                </label>
+            </div>
+
+            <div class="role-checks create-roles">
+                @foreach (var role in AppRoles.All)
+                {
+                    <label class="role-check-item">
+                        <input type="checkbox"
+                               checked="@_newRoles.Contains(role)"
+                               @onchange="@(e => ToggleNewRole(role, e.Value is bool b && b))" />
+                        <span>@role</span>
+                    </label>
+                }
+            </div>
+
+            <div class="create-actions">
+                <button class="btn-enable" @onclick="CreateUserAsync" disabled="@_busy">@(_busy ? "Creazione..." : "Crea utente")</button>
+            </div>
+        </div>
+    </div>
+}
+
+@if (_showManageUsersModal)
+{
+    <div class="admin-modal-backdrop" @onclick="CloseManageUsersModal">
+        <div class="admin-modal admin-modal-wide" @onclick:stopPropagation="true">
+            <div class="admin-modal-head">
+                <h2>Gestione utenti</h2>
+                <button type="button" class="admin-modal-close" @onclick="CloseManageUsersModal">Chiudi</button>
+            </div>
+
+            <div class="admin-table-wrap">
+                <table class="admin-table">
+                    <thead>
+                        <tr>
+                            <th>Nome</th>
+                            <th>Email</th>
+                            <th>Ruolo</th>
+                            <th>Stato</th>
+                            <th>Registrato</th>
+                            <th>Azioni</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var (user, roles) in _users)
+                        {
+                            <tr class="@(user.IsEnabled ? "" : "row-disabled")">
+                                <td>@user.DisplayName</td>
+                                <td>@user.Email</td>
+                                <td>
+                                    <div class="role-checks">
+                                        @foreach (var role in AppRoles.All)
+                                        {
+                                            <label class="role-check-item">
+                                                <input type="checkbox"
+                                                       checked="@roles.Contains(role)"
+                                                       @onchange="@(e => ToggleRole(user, role, e.Value is bool b && b))" />
+                                                <span>@role</span>
+                                            </label>
+                                        }
+                                    </div>
+                                </td>
+                                <td>
+                                    <span class="status-pill @(user.IsEnabled ? "enabled" : "disabled")">
+                                        @(user.IsEnabled ? "Abilitato" : "In attesa")
+                                    </span>
+                                </td>
+                                <td>@user.CreatedAt.ToLocalTime().ToString("dd/MM/yyyy")</td>
+                                <td class="action-cell">
+                                    @if (!user.IsEnabled)
+                                    {
+                                        <button class="btn-enable" @onclick="() => Enable(user, true)">Abilita</button>
+                                    }
+                                    else
+                                    {
+                                        <button class="btn-disable" @onclick="() => Enable(user, false)">Disabilita</button>
+                                    }
+
+                                    <button class="btn-delete" @onclick="() => DeleteUserAsync(user)" disabled="@IsCurrentUser(user)">Cancella</button>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+}
+
+<style>
+    .admin-shell { max-width: 1100px; margin: 0 auto; }
+    .admin-header { margin-bottom: 1.5rem; }
+    .admin-header h1 { font-size: 1.6rem; font-weight: 800; color: #1a3f3d; margin: 0 0 .25rem; }
+    .admin-actions-card { background: #fff; border-radius: 16px; box-shadow: 0 2px 12px rgba(0,0,0,.06); padding: 1rem; display: grid; gap: .75rem; }
+    .admin-actions-card h2 { font-size: 1rem; font-weight: 800; margin: 0; color: #1a3f3d; }
+    .admin-actions-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
+    .admin-action { text-align: left; border: 1px solid #d6e2de; background: linear-gradient(180deg, #fbfdfc 0%, #f3f8f6 100%); border-radius: 14px; padding: .9rem; display: grid; gap: .3rem; cursor: pointer; }
+    .admin-action-icon { font-size: 1.05rem; color: #1a3f3d; opacity: .9; }
+    .admin-action strong { color: #1a3f3d; font-size: .98rem; }
+    .admin-action span { color: #557068; font-size: .84rem; }
+    .admin-action-kicker { font-size: .72rem; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: #8a5f38 !important; }
+    .create-grid { display: grid; grid-template-columns: repeat(4, minmax(140px, 1fr)); gap: .6rem; }
+    .create-grid label { display: grid; gap: .28rem; font-size: .82rem; color: #4a6a62; font-weight: 700; }
+    .create-input { border: 1px solid #d0e0dc; border-radius: 8px; padding: .45rem .6rem; font-size: .85rem; }
+    .enabled-toggle { display: flex !important; flex-direction: row; align-items: center; gap: .45rem; padding-top: 1.55rem; }
+    .create-roles { margin-top: .2rem; }
+    .create-actions { display: flex; justify-content: flex-end; }
+    .admin-table-wrap { overflow-x: auto; background: #fff; border-radius: 16px; box-shadow: 0 2px 12px rgba(0,0,0,.06); }
+    .admin-table { width: 100%; border-collapse: collapse; }
+    .admin-table th { background: #f5f9f7; padding: .75rem 1rem; text-align: left; font-size: .8rem; text-transform: uppercase; letter-spacing: .05em; color: #4a6a62; border-bottom: 1px solid #e0edea; }
+    .admin-table td { padding: .75rem 1rem; border-bottom: 1px solid #f0f5f3; font-size: .9rem; }
+    .admin-table tr:last-child td { border-bottom: none; }
+    .row-disabled td { opacity: .6; }
+    .role-checks { display: flex; flex-wrap: wrap; gap: .55rem; }
+    .role-check-item { display: inline-flex; align-items: center; gap: .35rem; font-size: .84rem; color: #29433d; background: #f5f9f7; border: 1px solid #d0e0dc; border-radius: 999px; padding: .2rem .55rem; }
+    .role-check-item input { margin: 0; accent-color: #1a3f3d; }
+    .status-pill { display: inline-block; border-radius: 999px; padding: .2rem .65rem; font-size: .78rem; font-weight: 700; }
+    .status-pill.enabled { background: #e4f7ed; color: #1f6342; }
+    .status-pill.disabled { background: #fce8e4; color: #8b2b1a; }
+    .action-cell { display: flex; gap: .4rem; }
+    .btn-enable { background: #1a3f3d; color: #fff; border: none; border-radius: 8px; padding: .3rem .75rem; font-size: .82rem; cursor: pointer; }
+    .btn-disable { background: transparent; color: #8b2b1a; border: 1px solid #8b2b1a; border-radius: 8px; padding: .3rem .75rem; font-size: .82rem; cursor: pointer; }
+    .btn-delete { background: transparent; color: #7d1e1e; border: 1px solid #7d1e1e; border-radius: 8px; padding: .3rem .75rem; font-size: .82rem; cursor: pointer; }
+    .btn-delete:disabled { opacity: .5; cursor: not-allowed; }
+    .admin-modal-backdrop { position: fixed; inset: 0; background: rgba(16, 24, 24, .45); display: flex; align-items: center; justify-content: center; padding: 1rem; z-index: 1000; }
+    .admin-modal { width: min(840px, 100%); background: #fff; border-radius: 18px; box-shadow: 0 18px 60px rgba(0,0,0,.22); padding: 1.1rem; display: grid; gap: .85rem; }
+    .admin-modal-wide { width: min(1220px, 100%); max-height: 90vh; overflow: auto; }
+    .admin-modal-head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+    .admin-modal-head h2 { margin: 0; color: #1a3f3d; font-size: 1.05rem; }
+    .admin-modal-close { border: 1px solid #d0e0dc; background: transparent; border-radius: 999px; padding: .35rem .7rem; cursor: pointer; }
+    @@media (max-width: 900px) {
+        .admin-actions-grid { grid-template-columns: 1fr; }
+        .create-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+</style>
+
+@code {
+    private List<(ApplicationUser User, IList<string> Roles)> _users = [];
+    private string _msg = "";
+    private bool _ok;
+    private bool _busy;
+    private bool _showCreateUserModal;
+    private bool _showManageUsersModal;
+    private string _currentUserId = "";
+    private string _newDisplayName = "";
+    private string _newEmail = "";
+    private string _newPassword = "";
+    private bool _newEnabled;
+    private HashSet<string> _newRoles = [AppRoles.Athlete];
+
+    protected override async Task OnInitializedAsync()
+    {
+        var auth = await AuthProvider.GetAuthenticationStateAsync();
+        _currentUserId = auth.User.FindFirst(ClaimTypes.NameIdentifier)?.Value ?? "";
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _users = await UserMgmt.GetAllUsersWithRolesAsync();
+    }
+
+    private async Task Enable(ApplicationUser user, bool enabled)
+    {
+        await UserMgmt.EnableUserAsync(user.Id, enabled);
+        _msg = enabled ? $"{user.DisplayName} abilitato." : $"{user.DisplayName} disabilitato.";
+        _ok = true;
+        await LoadAsync();
+    }
+
+    private async Task ToggleRole(ApplicationUser user, string role, bool isChecked)
+    {
+        await UserMgmt.SetRoleMembershipAsync(user.Id, role, isChecked);
+        _msg = isChecked
+            ? $"Ruolo '{role}' aggiunto a {user.DisplayName}."
+            : $"Ruolo '{role}' rimosso da {user.DisplayName}.";
+        _ok = true;
+        await LoadAsync();
+    }
+
+    private void ToggleNewRole(string role, bool isChecked)
+    {
+        if (isChecked)
+            _newRoles.Add(role);
+        else
+            _newRoles.Remove(role);
+    }
+
+    private async Task CreateUserAsync()
+    {
+        _busy = true;
+        try
+        {
+            var result = await UserMgmt.CreateUserAsync(_newDisplayName, _newEmail, _newPassword, _newEnabled, _newRoles.ToArray());
+            _ok = result.Success;
+            _msg = result.Message;
+            if (result.Success)
+            {
+                _newDisplayName = "";
+                _newEmail = "";
+                _newPassword = "";
+                _newEnabled = false;
+                _newRoles = [AppRoles.Athlete];
+                _showCreateUserModal = false;
+                await LoadAsync();
+            }
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task DeleteUserAsync(ApplicationUser user)
+    {
+        var result = await UserMgmt.DeleteUserAsync(user.Id, _currentUserId);
+        _ok = result.Success;
+        _msg = result.Message;
+        if (result.Success)
+            await LoadAsync();
+    }
+
+    private bool IsCurrentUser(ApplicationUser user) =>
+        !string.IsNullOrWhiteSpace(_currentUserId) && string.Equals(user.Id, _currentUserId, StringComparison.Ordinal);
+
+    private void OpenCreateUserModal() => _showCreateUserModal = true;
+
+    private void CloseCreateUserModal() => _showCreateUserModal = false;
+
+    private void OpenManageUsersModal() => _showManageUsersModal = true;
+
+    private void CloseManageUsersModal() => _showManageUsersModal = false;
+}
